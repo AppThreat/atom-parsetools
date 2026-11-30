@@ -13,7 +13,7 @@
     "test:typemap-diff": "node test-fixtures/typemap-diff-regression.js",
     "test:native": "sh parsa/scripts/test-native.sh",
     "test:ruby": "node test-fixtures/rbastgen-regression.js",
-    "test:php": "node test-fixtures/phpastgen-cli.js && node test-fixtures/phpastgen-parser-info.js && node test-fixtures/phpastgen-discovery.js && node test-fixtures/phpastgen-provenance.js && node test-fixtures/phpastgen-framework-facts.js && node test-fixtures/phpastgen-legacy-regression.js && node test-fixtures/phpastgen-concurrency.js && node test-fixtures/phpastgen-chunk.js && node test-fixtures/phpastgen-regression.js && node test-fixtures/phpastgen-contract-snapshot.js && npm run test:php:pbt",
+    "test:php": "node test-fixtures/phpastgen-cli.js && node test-fixtures/phpastgen-parser-info.js && node test-fixtures/phpastgen-discovery.js && node test-fixtures/phpastgen-discovery-links.test.js && node test-fixtures/phpastgen-provenance.js && node test-fixtures/phpastgen-framework-facts.js && node test-fixtures/phpastgen-legacy-regression.js && node test-fixtures/phpastgen-concurrency.js && node test-fixtures/phpastgen-chunk.js && node test-fixtures/phpastgen-regression.js && node test-fixtures/phpastgen-contract-snapshot.js && npm run test:php:pbt",
     "test:php:concurrency": "node test-fixtures/phpastgen-concurrency.js",
     "test:php:contract": "node test-fixtures/phpastgen-contract-snapshot.js",
     "test:php:contract:update": "UPDATE_PHP_CONTRACT_SNAPSHOT=1 node test-fixtures/phpastgen-contract-snapshot.js",

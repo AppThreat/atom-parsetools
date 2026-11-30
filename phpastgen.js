@@ -16,7 +16,7 @@ import {
   unlinkSync,
   realpathSync
 } from "node:fs";
-import { basename, dirname, extname, join, relative } from "node:path";
+import { basename, dirname, extname, join, relative, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -522,7 +522,9 @@ export function isRecognizedPhp(filePath) {
  * For a single-file input the exclusion regex is matched against the file's basename, so a
  * parent-directory name can never silently drop the file. For a directory input the tree is
  * walked, `VENDOR_DIRS` subtrees are skipped wholesale, symlinked directories are not followed,
- * and the exclusion regex is matched against each entry's path relative to the input.
+ * and the exclusion regex is matched against each entry's path relative to the input. A link is
+ * kept only when its real path stays under the real path of the input, so a link into another
+ * tree cannot slip files into the run, and a dangling link is skipped without failing.
  *
  * @param {string} inputPath file or directory to scan
  * @param {RegExp} excludeRegex regex matched against the path relative to the input
@@ -564,6 +566,15 @@ export function discoverFiles(
   let excludedCount = 0;
   let skippedNonPhpCount = 0;
 
+  // The real path of the input decides which links belong to the tree; computed once, since every
+  // entry is judged against it.
+  let rootRealPath;
+  try {
+    rootRealPath = realpathSync(inputPath);
+  } catch {
+    return { included: [], excludedCount: 0, skippedNonPhpCount: 0 };
+  }
+
   // Iterative walk to avoid deep recursion on large trees; do not follow symlinked directories.
   const stack = [inputPath];
   while (stack.length > 0) {
@@ -580,6 +591,21 @@ export function discoverFiles(
       // Determine the entry kind without following symlinks. Dirent flags from withFileTypes do
       // not dereference symlinks, which is exactly what we want.
       if (entry.isSymbolicLink()) {
+        // A link counts only when it resolves back into the input; one that points at another
+        // tree, or at nothing, is skipped. Resolution failure covers the dangling case and must
+        // not throw.
+        let linkRealPath;
+        try {
+          linkRealPath = realpathSync(fullPath);
+        } catch {
+          continue;
+        }
+        if (
+          linkRealPath !== rootRealPath &&
+          !linkRealPath.startsWith(rootRealPath + sep)
+        ) {
+          continue;
+        }
         // Never follow symlinked directories; classify a symlink by its own target only if it
         // resolves to a regular file, matching the "do not follow symlinked dirs" rule.
         let targetStat;
