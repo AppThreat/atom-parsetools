@@ -7,7 +7,7 @@ source "https://rubygems.org"
 # gems in Ruby 3.4+ and 4.0+, and their C extensions are built per ABI, which is what locked the
 # published bundle to the single Ruby version it was built with.
 group :frontend do
-    gem "ruby_ast_gen", github: 'appthreat/ruby_ast_gen', ref: '4ac84327b3af4a8003bb9ece2566df6471cdd851'
+    gem "ruby_ast_gen", github: 'appthreat/ruby_ast_gen', ref: 'f1ab9690dc5aac42cc607b54c820c7953fd3e044'
     gem "parser", "~> 3.3.13.0"
     gem "ostruct", "~> 0.6.3"
 end
