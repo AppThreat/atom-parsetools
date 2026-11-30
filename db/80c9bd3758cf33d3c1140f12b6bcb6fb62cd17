@@ -1,0 +1,25 @@
+astgen.js
+  s_05adfe6e994e55::t_8765fc6595d6e5 30,521-549,2095-2097,2099,2102-2104,3019-3020,3029,3037
+parsa/internal/typemap/hostile_test.go
+  s_05adfe6e994e55::t_ee596e07a080ac 152-196
+parsa/internal/typemap/program.go
+  s_05adfe6e994e55::t_6238d6696ba0fb 442,445,516,519
+parsa/internal/typemap/run.go
+  s_05adfe6e994e55::t_2d9500933449eb 193-194,203-205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "db80c9bd3758cf33d3c1140f12b6bcb6fb62cd17",
+  "prompts": {},
+  "sessions": {
+    "s_05adfe6e994e55": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cede5428-4573-4fb7-bae6-6735f3353900",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prabhu Subramanian <prabhu@appthreat.com>"
+    }
+  }
+}
