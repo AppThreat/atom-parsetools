@@ -1,0 +1,22 @@
+rbastgen.js
+  h_0926447d100ad2 10-19
+supervise.js
+  h_0926447d100ad2 5-16
+phpastgen.js
+  h_0926447d100ad2 26-35
+astgen.js
+  h_0926447d100ad2 45-54
+scalasem.js
+  h_0926447d100ad2 19-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "78866cdc393d46a38a67e02f5975a6a361156520",
+  "prompts": {},
+  "humans": {
+    "h_0926447d100ad2": {
+      "author": "Prabhu Subramanian <prabhu@appthreat.com>"
+    }
+  }
+}
