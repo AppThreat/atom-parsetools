@@ -1,0 +1,24 @@
+lib/scalasem/util.js
+  h_0926447d100ad2 27,304-307,330-350,371-372,378,389-390,395-405
+lib/typemap/native.mjs
+  h_0926447d100ad2 20,86-88
+phpastgen.js
+  h_0926447d100ad2 23,26-35,375-393,400-403,1511,1751,2069
+rbastgen.js
+  h_0926447d100ad2 7,10-19,166-171
+supervise.js
+  h_0926447d100ad2 2-3,63-87,94-95,101,121,123-125,185
+test-fixtures/astgen-native-types-regression.js
+  h_0926447d100ad2 135-147
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d91afc6206d7598ec5c194274d48f5ef3b79cc29",
+  "prompts": {},
+  "humans": {
+    "h_0926447d100ad2": {
+      "author": "Prabhu Subramanian <prabhu@appthreat.com>"
+    }
+  }
+}
