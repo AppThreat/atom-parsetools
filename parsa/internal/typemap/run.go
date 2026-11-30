@@ -194,8 +194,14 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 	srcReal := RealRoot(src)
 	expand := func(rootNames []string) {
 		have := map[string]bool{}
+		// A configuration that reaches a file through an in-tree link (alias -> lib) names it a
+		// second time; the file is already in the output under the name discovery gave it.
+		haveReal := map[string]bool{}
 		for _, f := range discovered {
 			have[filepath.ToSlash(f)] = true
+			if r, err := realPath(f); err == nil {
+				haveReal[pathKey(r)] = true
+			}
 		}
 		files = append([]string(nil), discovered...)
 		for _, r := range rootNames {
@@ -204,7 +210,12 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 			// file) is not the project's, the rule discovery applies while walking.
 			if IsUnderRoot(rf, src) && IsRealFileUnder(rf, srcReal) && typedExtRe.MatchString(rf) && !disc.IsExcludedTestFile(rf) &&
 				!disc.IsExcludedMinifiedFile(rf) && !have[r] {
+				real, err := realPath(rf)
+				if err != nil || haveReal[pathKey(real)] {
+					continue
+				}
 				have[r] = true
+				haveReal[pathKey(real)] = true
 				files = append(files, filepath.Join(src, mustRel(src, rf)))
 			}
 		}

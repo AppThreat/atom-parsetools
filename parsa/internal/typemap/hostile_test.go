@@ -183,12 +183,14 @@ func TestTsconfigDoesNotBringLinkedFilesFromOutside(t *testing.T) {
 	}
 	must(os.Symlink("../outside", filepath.Join(dir, "shared")))
 	must(os.Symlink("../../outside/x.ts", filepath.Join(dir, "src", "helper.ts")))
+	// An in-tree alias adds nothing: its files are typed once, under their plain names.
+	must(os.Symlink("src", filepath.Join(dir, "alias")))
 	maps, _ := runDir(t, dir, 1, Env{}, Budget{})
 	if len(maps["src/app.ts"]) == 0 {
 		t.Fatalf("the real file is typed: %v", maps)
 	}
 	for name := range maps {
-		if strings.HasPrefix(name, "shared/") || strings.Contains(name, "helper") || strings.Contains(name, "secret") {
+		if strings.HasPrefix(name, "shared/") || strings.HasPrefix(name, "alias/") || strings.Contains(name, "helper") || strings.Contains(name, "secret") {
 			t.Errorf("a file behind a link out of the input was typed: %s (all: %v)", name, maps)
 		}
 	}

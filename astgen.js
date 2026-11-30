@@ -3048,6 +3048,11 @@ const expandSrcFilesWithRootNames = (srcFiles, rootNames, src) => {
   const srcFileByResolvedPath = new Map(
     srcFiles.map((file) => [resolve(file), file])
   );
+  // A configuration that reaches a file through an in-tree link (alias -> lib) names it a second
+  // time; the file is already in the output under the name discovery gave it.
+  const listedRealPaths = new Set(
+    srcFiles.map((file) => realPathOrUndefined(file)).filter(Boolean)
+  );
   for (const file of rootNames) {
     const resolvedFile = resolve(file);
     if (
@@ -3056,8 +3061,10 @@ const expandSrcFilesWithRootNames = (srcFiles, rootNames, src) => {
       /\.(?:js|jsx|cjs|mjs|ts|tsx|mts|cts)$/.test(file) &&
       !isExcludedTestFile(file) &&
       !isExcludedMinifiedFile(file) &&
-      !srcFileByResolvedPath.has(resolvedFile)
+      !srcFileByResolvedPath.has(resolvedFile) &&
+      !listedRealPaths.has(realPathOrUndefined(resolvedFile))
     ) {
+      listedRealPaths.add(realPathOrUndefined(resolvedFile));
       srcFileByResolvedPath.set(
         resolvedFile,
         join(src, relative(srcRoot, resolvedFile))

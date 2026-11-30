@@ -293,6 +293,8 @@ const makeTsconfigRepo = () => {
   );
   symlinkSync("../outside", join(repo, "shared"));
   symlinkSync("../../outside/x.ts", join(repo, "src", "helper.ts"));
+  // An in-tree alias adds nothing: its files are listed once, under their plain names.
+  symlinkSync("src", join(repo, "alias"));
   return { root, repo };
 };
 
@@ -337,7 +339,8 @@ for (const [engine, extraEnv] of engines) {
             (file) =>
               file.includes("secret") ||
               file.includes("helper") ||
-              file.startsWith("shared")
+              file.startsWith("shared") ||
+              file.startsWith("alias")
           ),
           [],
           written.join(", ")
