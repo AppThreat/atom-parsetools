@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -101,9 +102,10 @@ func TestDiscoveryLinksStayInTheInput(t *testing.T) {
 	must(os.Symlink(".", filepath.Join(root, "input", "loop")))
 	must(os.Symlink("nowhere.ts", filepath.Join(root, "input", "dangling.ts")))
 	got := rels(root, NewDiscovery(Env{}).SourceFiles(filepath.Join(root, "input")))
-	// The in-tree link is descended, so its files are listed under the link's
-	// name as well; the loop and the dangling link add nothing.
-	want := []string{"input/alias/inner.ts", "input/app.ts", "input/lib/inner.ts"}
+	// The in-tree link leads to a directory the plain walk lists already, so
+	// its files are listed once, under the plain path; the loop and the
+	// dangling link add nothing.
+	want := []string{"input/app.ts", "input/lib/inner.ts"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("got  %v\nwant %v", got, want)
 	}
@@ -119,6 +121,70 @@ func TestLeftOutByDiscovery(t *testing.T) {
 	for f, want := range cases {
 		if got := d.IsLeftOutByDiscovery(filepath.FromSlash(f), root); got != want {
 			t.Errorf("%s: got %v want %v", f, got, want)
+		}
+	}
+}
+
+func mustSymlink(t *testing.T, target, link string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("creating symlinks needs privileges on Windows")
+	}
+	if err := os.Symlink(target, link); err != nil {
+		t.Skip("cannot create symlink: " + err.Error())
+	}
+}
+
+// Two links per level to the next level would double the work at every level if each spelling
+// were walked; each real directory is walked once.
+func TestDiscoveryWalksEachDirectoryOnce(t *testing.T) {
+	root := t.TempDir()
+	const depth = 24
+	for i := 0; i <= depth; i++ {
+		if err := os.MkdirAll(filepath.Join(root, "d"+strconv.Itoa(i)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < depth; i++ {
+		next := "../d" + strconv.Itoa(i+1)
+		mustSymlink(t, next, filepath.Join(root, "d"+strconv.Itoa(i), "a"))
+		mustSymlink(t, next, filepath.Join(root, "d"+strconv.Itoa(i), "b"))
+	}
+	touch(t, root, "d"+strconv.Itoa(depth)+"/f.ts")
+	got := rels(root, NewDiscovery(Env{}).SourceFiles(root))
+	if strings.Join(got, ",") != "d24/f.ts" {
+		t.Fatalf("files: %v", got)
+	}
+}
+
+// The ignore rules apply to where a link leads, not only to its name.
+func TestDiscoveryLinksIntoIgnoredDirectories(t *testing.T) {
+	root := t.TempDir()
+	touch(t, root, "src/a.ts", "node_modules/pkg/index.ts", ".git/hooks/hook.ts", "docs/guide.ts")
+	mustSymlink(t, "node_modules", filepath.Join(root, "vendorjs"))
+	mustSymlink(t, ".git", filepath.Join(root, "gitview"))
+	mustSymlink(t, "docs", filepath.Join(root, "manual"))
+	mustSymlink(t, "node_modules/pkg/index.ts", filepath.Join(root, "entry.ts"))
+	got := rels(root, NewDiscovery(Env{}).SourceFiles(root))
+	if strings.Join(got, ",") != "src/a.ts" {
+		t.Fatalf("files: %v", got)
+	}
+}
+
+func TestIsPathInsideIsSegmentAware(t *testing.T) {
+	sep := string(filepath.Separator)
+	cases := []struct {
+		child, root string
+		want        bool
+	}{
+		{sep + "a" + sep + "bc", sep + "a" + sep + "b", false},
+		{sep + "a" + sep + "b" + sep + "c", sep + "a" + sep + "b", true},
+		{sep + "a" + sep + "b", sep + "a" + sep + "b", true},
+		{sep + "etc" + sep + "passwd", sep, true},
+	}
+	for _, c := range cases {
+		if got := isPathInside(c.child, c.root); got != c.want {
+			t.Errorf("isPathInside(%q, %q) = %v, want %v", c.child, c.root, got, c.want)
 		}
 	}
 }
