@@ -149,6 +149,51 @@ func TestFilesBehindLinksOutOfTheInputAreNotTyped(t *testing.T) {
 	}
 }
 
+// A tsconfig without `include` lists every file under its directory, and the configuration reader
+// follows links while doing so. A linked directory or a linked file that leads out of the input is
+// still not typed and not written.
+func TestTsconfigDoesNotBringLinkedFilesFromOutside(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("creating symlinks needs privileges on Windows")
+	}
+	base := t.TempDir()
+	outside := filepath.Join(base, "outside")
+	dir := filepath.Join(base, "repo")
+	for _, d := range []string{outside, filepath.Join(dir, "src")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write := func(p, body string) {
+		t.Helper()
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(outside, "secret.ts"), "export const secret: string = 'outside';\n")
+	write(filepath.Join(outside, "x.ts"), "export const x: number = 1;\n")
+	write(filepath.Join(dir, "package.json"), `{"name":"tsconfig-links"}`)
+	write(filepath.Join(dir, "tsconfig.json"), `{"compilerOptions":{"strict":true}}`)
+	write(filepath.Join(dir, "src", "app.ts"), "export const app: number = 2;\n")
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Skip("cannot create symlink: " + err.Error())
+		}
+	}
+	must(os.Symlink("../outside", filepath.Join(dir, "shared")))
+	must(os.Symlink("../../outside/x.ts", filepath.Join(dir, "src", "helper.ts")))
+	maps, _ := runDir(t, dir, 1, Env{}, Budget{})
+	if len(maps["src/app.ts"]) == 0 {
+		t.Fatalf("the real file is typed: %v", maps)
+	}
+	for name := range maps {
+		if strings.HasPrefix(name, "shared/") || strings.Contains(name, "helper") || strings.Contains(name, "secret") {
+			t.Errorf("a file behind a link out of the input was typed: %s (all: %v)", name, maps)
+		}
+	}
+}
+
 // A path outside the input root (a link to a file elsewhere) is not followed out of the tree by name: it is
 // typed under its own path inside the root, or skipped, never written outside the output directory.
 func TestOutputStaysInsideTheOutputDirectory(t *testing.T) {

@@ -27,7 +27,7 @@ import {
   realpathSync,
   statSync
 } from "fs";
-import { getAllFiles } from "@appthreat/atom-common";
+import { getAllFiles, isPathInside } from "@appthreat/atom-common";
 import { exitWithSupervisor } from "./supervise.js";
 import { writeJsonStream } from "./lib/streamJson.js";
 import {
@@ -516,6 +516,35 @@ const isUnderRoot = (file, root) => {
     !isAbsolute(relativePath) &&
     relativePath.split(/[\\/]/)[0] !== ".."
   );
+};
+
+/**
+ * The real path of `src`, or undefined when it cannot be resolved.
+ */
+const realPathOrUndefined = (src) => {
+  try {
+    return realpathSync.native(src);
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Whether `file` is a regular file whose real path lies under `srcRealRoot`, the real path of the
+ * source root. A tsconfig can name a file under the source root that is a link to another tree
+ * (`shared -> ../outside`); such a file is not the project's and stays out of the output, the same
+ * rule getAllFiles applies while walking.
+ */
+const isRealFileUnder = (file, srcRealRoot) => {
+  if (!srcRealRoot) {
+    return false;
+  }
+  try {
+    const realPath = realpathSync.native(file);
+    return isPathInside(realPath, srcRealRoot) && statSync(realPath).isFile();
+  } catch {
+    return false;
+  }
 };
 
 /**
@@ -2063,12 +2092,16 @@ const createTscProgramConfig = (srcFiles, src, program = {}) => {
     configPath
   );
   // A tsconfig without `include` lists every file under its directory, so a
-  // file discovery left out stays out of the program too; files outside the
-  // source root are other projects' and stay in.
+  // file discovery left out stays out of the program too, and so does a file
+  // under the source root whose real path leaves it; files outside the source
+  // root are other projects' and stay in.
   const srcRoot = resolve(src);
+  const srcRealRoot = realPathOrUndefined(srcRoot);
   const configFileNames = parsedConfig.fileNames.filter(
     (file) =>
-      (!isUnderRoot(file, srcRoot) || !isLeftOutByDiscovery(file, srcRoot)) &&
+      (!isUnderRoot(file, srcRoot) ||
+        (!isLeftOutByDiscovery(file, srcRoot) &&
+          isRealFileUnder(file, srcRealRoot))) &&
       !isOtherProjectsFile(file, program)
   );
   const rootNames = [...new Set([...srcFiles, ...configFileNames])].sort();
@@ -2983,7 +3016,8 @@ function createTsc(srcFiles, src, typeProject) {
 
 /**
  * Expand the set of output files to include the source files that tsconfig
- * pulls in (that live under the source root), mirroring the program root names.
+ * pulls in (that live under the source root, by real path as well as by name),
+ * mirroring the program root names.
  * Computed from the parsed tsconfig alone so no TypeScript program has to be
  * built on the main thread.
  */
@@ -2992,6 +3026,7 @@ const expandSrcFilesWithRootNames = (srcFiles, rootNames, src) => {
     return srcFiles;
   }
   const srcRoot = resolve(src);
+  const srcRealRoot = realPathOrUndefined(srcRoot);
   const srcFileByResolvedPath = new Map(
     srcFiles.map((file) => [resolve(file), file])
   );
@@ -2999,6 +3034,7 @@ const expandSrcFilesWithRootNames = (srcFiles, rootNames, src) => {
     const resolvedFile = resolve(file);
     if (
       isUnderRoot(resolvedFile, srcRoot) &&
+      isRealFileUnder(resolvedFile, srcRealRoot) &&
       /\.(?:js|jsx|cjs|mjs|ts|tsx|mts|cts)$/.test(file) &&
       !isExcludedTestFile(file) &&
       !isExcludedMinifiedFile(file) &&

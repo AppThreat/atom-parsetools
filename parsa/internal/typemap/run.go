@@ -190,7 +190,8 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 	defer watch.Close()
 
 	// expandSrcFilesWithRootNames: the typed set also holds the files the root configuration lists
-	// under the source root.
+	// under the source root, by real path as well as by name.
+	srcReal := RealRoot(src)
 	expand := func(rootNames []string) {
 		have := map[string]bool{}
 		for _, f := range discovered {
@@ -199,7 +200,9 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 		files = append([]string(nil), discovered...)
 		for _, r := range rootNames {
 			rf := filepath.FromSlash(r)
-			if IsUnderRoot(rf, src) && typedExtRe.MatchString(rf) && !disc.IsExcludedTestFile(rf) &&
+			// A name under the source root whose real path leaves it (a linked directory or
+			// file) is not the project's, the rule discovery applies while walking.
+			if IsUnderRoot(rf, src) && IsRealFileUnder(rf, srcReal) && typedExtRe.MatchString(rf) && !disc.IsExcludedTestFile(rf) &&
 				!disc.IsExcludedMinifiedFile(rf) && !have[r] {
 				have[r] = true
 				files = append(files, filepath.Join(src, mustRel(src, rf)))
