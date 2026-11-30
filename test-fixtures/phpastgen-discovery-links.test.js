@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { discoverFiles } from "../phpastgen.js";
 
-// Discovery must not let a link carry files from another tree into the run (finding 4). A link
+// Discovery must not let a link carry files from another tree into the run. A link
 // counts only when it resolves back under the input, a symlinked directory is never descended,
 // and a dangling link is skipped without failing the walk.
 
@@ -127,4 +127,35 @@ test("normal discovery is unchanged on a tree without links", () => {
   assert.deepEqual(sorted(included), sorted([a, b]));
   assert.equal(excludedCount, 1);
   assert.equal(skippedNonPhpCount, 1);
+});
+
+test("an input given as a link to a directory is walked", { skip: isWin }, () => {
+  const root = makeTempRoot();
+  const real = join(root, "real");
+  write(real, "app.php");
+  write(real, "lib/inner.php");
+  symlinkSync(real, join(root, "root-link"));
+  const { included } = discoverFiles(join(root, "root-link"), /^$/);
+  assert.deepEqual(sorted(included), [
+    join(root, "root-link", "app.php"),
+    join(root, "root-link", "lib", "inner.php")
+  ]);
+});
+
+test("an input given as a link to a single file is parsed", { skip: isWin }, () => {
+  const root = makeTempRoot();
+  const real = write(root, "real/app.php");
+  symlinkSync(real, join(root, "app-link.php"));
+  const { included } = discoverFiles(join(root, "app-link.php"), /^$/);
+  assert.deepEqual(included, [join(root, "app-link.php")]);
+});
+
+test("a file link into a skipped vendor tree is not collected", { skip: isWin }, () => {
+  const root = makeTempRoot();
+  const input = join(root, "input");
+  const keep = write(input, "app.php");
+  write(input, "vendor/pkg/lib.php");
+  symlinkSync(join("vendor", "pkg", "lib.php"), join(input, "lib.php"));
+  const { included } = discoverFiles(input, /^$/);
+  assert.deepEqual(included, [keep]);
 });

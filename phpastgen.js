@@ -20,7 +20,11 @@ import { basename, dirname, extname, join, relative, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { detectPhp, resolveCommandPath } from "@appthreat/atom-common";
+import {
+  detectPhp,
+  isPathInside,
+  resolveCommandPath
+} from "@appthreat/atom-common";
 import { exitWithSupervisor } from "./supervise.js";
 
 // Windows searches the working directory of the process for a bare command name before PATH,
@@ -564,10 +568,11 @@ export function discoverFiles(
   excludeRegex,
   skippedDirs = VENDOR_DIRS
 ) {
-  // Use lstat so a symlinked file/dir is classified by the link itself, not its target.
+  // The input itself may be a link (a symlinked checkout or file), so it is classified by its
+  // target; entries below it are classified by the link itself.
   let rootStat;
   try {
-    rootStat = lstatSync(inputPath);
+    rootStat = statSync(inputPath);
   } catch {
     return { included: [], excludedCount: 0, skippedNonPhpCount: 0 };
   }
@@ -584,8 +589,8 @@ export function discoverFiles(
     return { included: [], excludedCount: 0, skippedNonPhpCount: 1 };
   }
 
-  // Anything that is neither a regular file nor a directory (e.g. a symlink to a file, socket) is
-  // treated by walking only when it is a directory; otherwise nothing to discover.
+  // Anything that is neither a regular file nor a directory (a socket, a device) holds nothing to
+  // discover.
   if (!rootStat.isDirectory()) {
     return { included: [], excludedCount: 0, skippedNonPhpCount: 0 };
   }
@@ -598,7 +603,7 @@ export function discoverFiles(
   // entry is judged against it.
   let rootRealPath;
   try {
-    rootRealPath = realpathSync(inputPath);
+    rootRealPath = realpathSync.native(inputPath);
   } catch {
     return { included: [], excludedCount: 0, skippedNonPhpCount: 0 };
   }
@@ -624,14 +629,18 @@ export function discoverFiles(
         // not throw.
         let linkRealPath;
         try {
-          linkRealPath = realpathSync(fullPath);
+          linkRealPath = realpathSync.native(fullPath);
         } catch {
           continue;
         }
-        if (
-          linkRealPath !== rootRealPath &&
-          !linkRealPath.startsWith(rootRealPath + sep)
-        ) {
+        if (!isPathInside(linkRealPath, rootRealPath)) {
+          continue;
+        }
+        // A link into a skipped subtree (vendor -> ...) is skipped too.
+        const targetDirs = relative(rootRealPath, linkRealPath)
+          .split(sep)
+          .slice(0, -1);
+        if (targetDirs.some((name) => skippedDirs.has(name))) {
           continue;
         }
         // Never follow symlinked directories; classify a symlink by its own target only if it
