@@ -3534,12 +3534,32 @@ const runNativeTypePhase = async (options) => {
   return true;
 };
 
+/** An input that cannot be read; main reports its message and exits non-zero. */
+class InputError extends Error {}
+
+/**
+ * Runs the file discovery for `src`. Discovery throws when the input itself cannot be resolved or
+ * read (a missing path, a file where a directory is expected, a directory without permission);
+ * that ends the run with a message instead of an empty output.
+ */
+const discoverInput = async (discover, src) => {
+  try {
+    return await discover();
+  } catch (err) {
+    throw new InputError(
+      `astgen: cannot read the input directory ${src}: ${err?.message || err}`
+    );
+  }
+};
+
 /**
  * Generate AST for JavaScript or TypeScript
  */
 const createJSAst = async (options) => {
+  const discovered = await discoverInput(() =>
+    getAllSrcJSAndTSFiles(options.src)
+  , options.src);
   try {
-    const discovered = await getAllSrcJSAndTSFiles(options.src);
     let srcFiles = [...discovered].sort();
 
     if (!options.tsTypes) {
@@ -3707,7 +3727,10 @@ const processFile = (file, options, ts) => {
  * Generate AST for .vue files
  */
 const createVueAst = async (options) => {
-  const srcFiles = await getAllFiles(options.src, ".vue");
+  const srcFiles = await discoverInput(
+    () => getAllFiles(options.src, ".vue"),
+    options.src
+  );
   for (const file of srcFiles) {
     try {
       const ast = toVueAst(file);
@@ -3859,7 +3882,7 @@ async function main(argvs) {
     }
     await start(args);
   } catch (e) {
-    console.error(e);
+    console.error(e instanceof InputError ? e.message : e);
     process.exit(1);
   }
 }
