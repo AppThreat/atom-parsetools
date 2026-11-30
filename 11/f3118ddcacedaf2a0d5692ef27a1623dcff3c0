@@ -1,0 +1,19 @@
+parsa/internal/typemap/discover.go
+  s_b5affced86454c::t_d1648a7c8550c3 125-130,132,144-152,164,169-186,192-202
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "11f3118ddcacedaf2a0d5692ef27a1623dcff3c0",
+  "prompts": {},
+  "sessions": {
+    "s_b5affced86454c": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "sess_cc92d870-c4f3-47c7-b100-4345f46e814a",
+        "model": "GLM-5.3"
+      },
+      "human_author": "Prabhu Subramanian <prabhu@appthreat.com>"
+    }
+  }
+}
