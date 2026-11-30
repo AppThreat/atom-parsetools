@@ -1,0 +1,16 @@
+package-lock.json
+  h_0926447d100ad2 12,29-31
+package.json
+  h_0926447d100ad2 41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e87a4771cbf92dc57b4a1606d6ef1363e83b0eed",
+  "prompts": {},
+  "humans": {
+    "h_0926447d100ad2": {
+      "author": "Prabhu Subramanian <prabhu@appthreat.com>"
+    }
+  }
+}
