@@ -113,6 +113,7 @@ test("findNativeBinary: ASTGEN_NATIVE_BIN, then next to astgen.js, then the plat
   const name = `parsa${exe}`;
   const put = (d) => {
     writeFileSync(join(d, name), "x");
+    chmodSync(join(d, name), 0o755);
     return join(d, name);
   };
   const explicit = join(c, "mine");
@@ -145,6 +146,30 @@ test("findNativeBinary: ASTGEN_NATIVE_BIN, then next to astgen.js, then the plat
   });
   assert.ok(existsSync(join(relDir, name)), "the binary really is inside the relative entry");
   assert.ok(relativeEntry.error && !relativeEntry.path, "a relative PATH entry is not searched");
+  // The project under analysis supplies no binary, through PATH or through ASTGEN_NATIVE_BIN.
+  const project = mkdtempSync(join(root, "project-"));
+  mkdirSync(join(project, "bin"));
+  const planted = put(join(project, "bin"));
+  const fromProject = findNativeBinary({
+    env: { PATH: [join(project, "bin"), b].join(delimiter) },
+    astgenDir: join(root, "empty"),
+    packaged: noPackage,
+    excludeRoot: project
+  });
+  assert.equal(fromProject.path, onPath, "a PATH entry inside the project is skipped");
+  const plantedOnly = findNativeBinary({
+    env: { PATH: join(project, "bin") },
+    astgenDir: join(root, "empty"),
+    packaged: noPackage,
+    excludeRoot: project
+  });
+  assert.ok(plantedOnly.error && !plantedOnly.path, "a binary only inside the project is not found");
+  const explicitInside = findNativeBinary({
+    env: { ASTGEN_NATIVE_BIN: planted, PATH: b },
+    astgenDir: a,
+    excludeRoot: project
+  });
+  assert.ok(explicitInside.error && !explicitInside.path, "ASTGEN_NATIVE_BIN inside the project is refused");
   const none = findNativeBinary({ env: { PATH: "" }, astgenDir: join(root, "empty"), packaged: noPackage });
   assert.ok(none.error && !none.path);
   const bad = findNativeBinary({ env: { ASTGEN_NATIVE_BIN: join(c, "missing"), PATH: b }, astgenDir: a, packaged: () => packaged });

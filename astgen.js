@@ -3495,7 +3495,8 @@ const runNativeTypePhase = async (options) => {
   }
   const found = findNativeBinary({
     env: process.env,
-    astgenDir: dirname(fileURLToPath(import.meta.url))
+    astgenDir: dirname(fileURLToPath(import.meta.url)),
+    excludeRoot: options.src
   });
   let outcome;
   if (found.error) {

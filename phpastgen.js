@@ -376,23 +376,43 @@ export function parseArgs(argv) {
   return opts;
 }
 
+/** Printed when the lookup finds no PHP interpreter to run. */
+export const PHP_NOT_FOUND =
+  "PHP was not found in the PATH directories outside the scanned project";
+
 /**
- * The PHP interpreter to spawn, resolved through the absolute PATH directories. The PHP_CMD
- * override is honoured, and a bare name goes through the lookup too, because handing a bare name
- * to spawn makes the operating system search the working directory on Windows first, and the
- * working directory is the project being scanned. The lookup excludes that input, and the given
- * value is kept when nothing is found, so a missing PHP reports the way it does today.
+ * The PHP interpreter to spawn, resolved to an absolute path through the absolute PATH
+ * directories, or null when there is none. The PHP_CMD override is honoured and goes through the
+ * same lookup: a bare name handed to spawn would make the operating system search the working
+ * directory (Windows) or an empty PATH entry (POSIX), and the working directory is the project
+ * being scanned. A command inside the excluded input, found through PATH or named by PHP_CMD, is
+ * never returned.
  *
- * @param {string} [excludeRoot] the input directory being scanned, excluded from the lookup
- * @returns {string} the resolved command, or the given value as a fallback
+ * @param {string} [excludeRoot] the input being scanned, excluded from the lookup
+ * @returns {string | null} the resolved command, or null when nothing may be run
  */
 export function phpCommand(excludeRoot) {
-  const given = process.env.PHP_CMD || "php";
-  return (
-    resolveCommandPath(given, {
-      excludeRoot: excludeRoot || process.env.ATOM_CWD
-    }) || given
-  );
+  return resolveCommandPath(process.env.PHP_CMD || "php", {
+    excludeRoot: excludeRoot || process.env.ATOM_CWD
+  });
+}
+
+/**
+ * The directory whose programs a run must not start: the input directory, or the directory of a
+ * single-file input, else ATOM_CWD when chen sets it.
+ *
+ * @param {string} [input] the -i/--input value
+ * @returns {string | undefined}
+ */
+export function phpExcludeRoot(input) {
+  if (input) {
+    try {
+      return statSync(input).isFile() ? dirname(input) : input;
+    } catch {
+      return input;
+    }
+  }
+  return process.env.ATOM_CWD || undefined;
 }
 
 /**
@@ -401,7 +421,11 @@ export function phpCommand(excludeRoot) {
  * @returns {string | undefined}
  */
 export function detectedPhpVersion() {
-  const result = spawnSync(phpCommand(), ["-r", "echo PHP_VERSION;"], {
+  const command = phpCommand();
+  if (!command) {
+    return undefined;
+  }
+  const result = spawnSync(command, ["-r", "echo PHP_VERSION;"], {
     encoding: "utf-8",
     timeout: spawnTimeout()
   });
@@ -1363,6 +1387,15 @@ export function spawnCapture(command, args, options = {}) {
   const maxBuffer = options.maxBuffer ?? MAX_PARSER_OUTPUT_BYTES;
 
   return new Promise((resolve) => {
+    if (!command) {
+      resolve({
+        status: null,
+        stdout: "",
+        stderr: "",
+        error: new Error(PHP_NOT_FOUND)
+      });
+      return;
+    }
     let child;
     try {
       child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
@@ -1517,7 +1550,7 @@ export async function parseOneFile(file, opts = {}) {
     }
     args.push(staged.tempFile);
     const out = await spawnCapture(
-      phpCommand(opts.input),
+      phpCommand(phpExcludeRoot(opts.input)),
       [resolvePhpParseBin(), ...args],
       {
         timeout: spawnTimeout(),
@@ -1757,7 +1790,7 @@ export async function parseChunk(files, opts = {}) {
     const manifest = join(chunkDir, "manifest.json");
     writeFileSync(manifest, JSON.stringify(pairs), "utf-8");
     const out = await spawnCapture(
-      phpCommand(opts.input),
+      phpCommand(phpExcludeRoot(opts.input)),
       [PHP_BATCH_DRIVER, autoload, manifest, opts.targetVersion ?? ""],
       { timeout: spawnTimeout(), maxBuffer: MAX_PARSER_OUTPUT_BYTES }
     );
@@ -2075,7 +2108,12 @@ export function runLegacyPassthrough(argv) {
   // Using splice(0, 1, bin) would drop the first forwarded flag (e.g. --with-recovery); prepend
   // instead so every flag chen forwards is preserved.
   const forwarded = [resolvePhpParseBin(), ...argv];
-  spawnSync(phpCommand(cwd), forwarded, {
+  const command = phpCommand(phpExcludeRoot());
+  if (!command) {
+    console.error(PHP_NOT_FOUND);
+    return 1;
+  }
+  spawnSync(command, forwarded, {
     encoding: "utf-8",
     cwd,
     stdio: "inherit",
@@ -2120,7 +2158,12 @@ export async function main(argv) {
     return 0;
   }
 
-  if (!detectPhp()) {
+  const excludeRoot = phpExcludeRoot(opts.input);
+  if (!phpCommand(excludeRoot)) {
+    console.warn(PHP_NOT_FOUND);
+    return false;
+  }
+  if (!detectPhp({ excludeRoot })) {
     console.warn("PHP is not installed!");
     return false;
   }
