@@ -4,6 +4,20 @@ Every release lists what changed and, under "Breaking changes", what a consumer 
 (chen, atom, cdxgen, or a script of your own) has to change. Releases before 2.0.0 are described on
 the GitHub releases page.
 
+## 2.0.1
+
+The file walks in astgen, phpastgen, rbastgen and `parsa` now stay inside the input directory. A
+symbolic link (or Windows junction) is followed only while its target lies under the input, each
+directory is read once, and a dangling or looping link is skipped instead of ending the run early
+or listing files many times. astgen exits non-zero when it cannot read its input.
+
+Helper programs such as php, ruby and the bundled tools are started from an absolute path
+found in the absolute `PATH` entries. Empty and relative entries are ignored, and on Windows the
+working directory is never searched, so a program planted in a scanned project is not run.
+
+The release depends on @appthreat/atom-common 1.2.0 and bundles ruby_ast_gen at `f1ab969`, which
+carry the same changes. The Ruby CI jobs run on ubuntu-24.04.
+
 ## 2.0.0
 
 `2.0.0-rc.1` was published under the npm dist-tag `next` and install-tested on Debian (glibc),
