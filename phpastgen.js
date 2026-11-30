@@ -20,7 +20,7 @@ import { basename, dirname, extname, join, relative, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { detectPhp } from "@appthreat/atom-common";
+import { detectPhp, resolveCommandPath } from "@appthreat/atom-common";
 import { exitWithSupervisor } from "./supervise.js";
 
 let url = import.meta.url;
@@ -363,16 +363,34 @@ export function parseArgs(argv) {
 }
 
 /**
+ * The PHP interpreter to spawn, resolved through the absolute PATH directories. The PHP_CMD
+ * override is honoured, and a bare name goes through the lookup too, because handing a bare name
+ * to spawn makes the operating system search the working directory on Windows first, and the
+ * working directory is the project being scanned. The lookup excludes that input, and the given
+ * value is kept when nothing is found, so a missing PHP reports the way it does today.
+ *
+ * @param {string} [excludeRoot] the input directory being scanned, excluded from the lookup
+ * @returns {string} the resolved command, or the given value as a fallback
+ */
+export function phpCommand(excludeRoot) {
+  const given = process.env.PHP_CMD || "php";
+  return (
+    resolveCommandPath(given, {
+      excludeRoot: excludeRoot || process.env.ATOM_CWD
+    }) || given
+  );
+}
+
+/**
  * Detected PHP runtime version, or undefined when PHP is not on the PATH.
  *
  * @returns {string | undefined}
  */
 export function detectedPhpVersion() {
-  const result = spawnSync(
-    process.env.PHP_CMD || "php",
-    ["-r", "echo PHP_VERSION;"],
-    { encoding: "utf-8", timeout: spawnTimeout() }
-  );
+  const result = spawnSync(phpCommand(), ["-r", "echo PHP_VERSION;"], {
+    encoding: "utf-8",
+    timeout: spawnTimeout()
+  });
   if (result.status === 0 && result.stdout) {
     return result.stdout.trim();
   }
@@ -1480,7 +1498,7 @@ export async function parseOneFile(file, opts = {}) {
     }
     args.push(staged.tempFile);
     const out = await spawnCapture(
-      process.env.PHP_CMD || "php",
+      phpCommand(opts.input),
       [resolvePhpParseBin(), ...args],
       {
         timeout: spawnTimeout(),
@@ -1720,7 +1738,7 @@ export async function parseChunk(files, opts = {}) {
     const manifest = join(chunkDir, "manifest.json");
     writeFileSync(manifest, JSON.stringify(pairs), "utf-8");
     const out = await spawnCapture(
-      process.env.PHP_CMD || "php",
+      phpCommand(opts.input),
       [PHP_BATCH_DRIVER, autoload, manifest, opts.targetVersion ?? ""],
       { timeout: spawnTimeout(), maxBuffer: MAX_PARSER_OUTPUT_BYTES }
     );
@@ -2038,7 +2056,7 @@ export function runLegacyPassthrough(argv) {
   // Using splice(0, 1, bin) would drop the first forwarded flag (e.g. --with-recovery); prepend
   // instead so every flag chen forwards is preserved.
   const forwarded = [resolvePhpParseBin(), ...argv];
-  spawnSync(process.env.PHP_CMD || "php", forwarded, {
+  spawnSync(phpCommand(cwd), forwarded, {
     encoding: "utf-8",
     cwd,
     stdio: "inherit",

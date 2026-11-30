@@ -132,6 +132,19 @@ test("findNativeBinary: ASTGEN_NATIVE_BIN, then next to astgen.js, then the plat
     "the platform package npm installed before PATH"
   );
   assert.equal(findNativeBinary({ env, astgenDir: join(root, "empty"), packaged: noPackage }).path, onPath, "then PATH");
+  // A relative PATH entry would resolve against the working directory, the project under
+  // analysis, so it is never searched even when it holds the binary.
+  const relDir = join(root, "rel-bin");
+  mkdirSync(relDir);
+  writeFileSync(join(relDir, name), "x");
+  const relPathEntry = relative(process.cwd(), relDir);
+  const relativeEntry = findNativeBinary({
+    env: { PATH: relPathEntry },
+    astgenDir: join(root, "empty"),
+    packaged: noPackage
+  });
+  assert.ok(existsSync(join(relDir, name)), "the binary really is inside the relative entry");
+  assert.ok(relativeEntry.error && !relativeEntry.path, "a relative PATH entry is not searched");
   const none = findNativeBinary({ env: { PATH: "" }, astgenDir: join(root, "empty"), packaged: noPackage });
   assert.ok(none.error && !none.path);
   const bad = findNativeBinary({ env: { ASTGEN_NATIVE_BIN: join(c, "missing"), PATH: b }, astgenDir: a, packaged: () => packaged });

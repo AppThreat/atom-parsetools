@@ -4,7 +4,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { dirname, join, delimiter } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { detectRuby } from "@appthreat/atom-common";
+import { detectRuby, resolveCommandPath } from "@appthreat/atom-common";
 import { exitWithSupervisor } from "./supervise.js";
 
 let url = import.meta.url;
@@ -153,6 +153,12 @@ function main(argvs) {
     );
     return false;
   }
+  // A bare name makes the operating system search the working directory on Windows first, and the
+  // working directory is the project being scanned, so the spawn goes through the lookup over the
+  // absolute PATH directories with that input excluded. The ATOM_RUBY_HOME path is absolute
+  // already and passes the check as it is; the given value is kept when the lookup finds nothing,
+  // so a missing Ruby reports the way it does today.
+  rubyCmd = resolveCommandPath(rubyCmd, { excludeRoot: cwd }) || rubyCmd;
   spawnSync(rubyCmd, rubyArgs, {
     encoding: "utf-8",
     cwd,
