@@ -1,0 +1,23 @@
+astgen.js
+  s_05adfe6e994e55::t_1c03f9c2537e43 3537-3554,3559-3561,3730-3733,3885
+package.json
+  s_05adfe6e994e55::t_f370c8cd92cedd 9
+test-fixtures/program-lookup-and-links-regression.js
+  s_05adfe6e994e55::t_b14f7f91c48278 1-277
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a49cd0a8df9c1da9577e4396ffb9312cf7651214",
+  "prompts": {},
+  "sessions": {
+    "s_05adfe6e994e55": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cede5428-4573-4fb7-bae6-6735f3353900",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prabhu Subramanian <prabhu@appthreat.com>"
+    }
+  }
+}
