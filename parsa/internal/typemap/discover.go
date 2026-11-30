@@ -122,9 +122,14 @@ func containsString(list []string, s string) bool {
 // SourceFiles returns the sorted list of files astgen would process.
 func (d *Discovery) SourceFiles(src string) []string {
 	set := map[string]bool{}
-	d.walk(src, true, sourceFilePattern, set, nil)
+	rootReal, err := filepath.EvalSymlinks(src)
+	if err != nil {
+		d.Diagnostics = append(d.Diagnostics, "cannot resolve directory "+src+": "+err.Error())
+		return nil
+	}
+	d.walk(src, rootReal, rootReal, true, sourceFilePattern, set, nil)
 	if d.includeNMBundles() {
-		d.walk(src, false, bundledNMPattern, set, nil)
+		d.walk(src, rootReal, rootReal, false, bundledNMPattern, set, nil)
 	}
 	var out []string
 	for f := range set {
@@ -136,23 +141,15 @@ func (d *Discovery) SourceFiles(src string) []string {
 	return out
 }
 
-// walk is getAllFiles. ancestors holds the real paths of the directories
-// above dir, so that a symlink back into one of them ends the descent (astgen
-// descends until the operating system reports ELOOP and lists the files many
-// times over).
-func (d *Discovery) walk(dir string, ignoreNM bool, re *regexp.Regexp, out map[string]bool, ancestors []string) {
-	real, err := filepath.EvalSymlinks(dir)
-	if err != nil {
-		d.Diagnostics = append(d.Diagnostics, "cannot resolve directory "+dir+": "+err.Error())
-		return
-	}
-	for _, a := range ancestors {
-		if a == real {
-			d.Diagnostics = append(d.Diagnostics, "symlink loop skipped: "+dir+" -> "+real)
-			return
-		}
-	}
-	ancestors = append(append([]string(nil), ancestors...), real)
+// walk is getAllFiles. dirReal is the real path of dir and rootReal the real
+// path of the input: a link is followed only when it resolves back under
+// rootReal, so a link into another tree contributes no files. ancestors holds
+// the real paths of the directories on the current descent path, so a link
+// back into one of them ends the descent instead of looping (astgen descends
+// until the operating system reports ELOOP and lists the files many times
+// over).
+func (d *Discovery) walk(dir, dirReal, rootReal string, ignoreNM bool, re *regexp.Regexp, out map[string]bool, ancestors []string) {
+	ancestors = append(append([]string(nil), ancestors...), dirReal)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		d.Diagnostics = append(d.Diagnostics, "cannot read directory "+dir+": "+err.Error())
@@ -164,17 +161,45 @@ func (d *Discovery) walk(dir string, ignoreNM bool, re *regexp.Regexp, out map[s
 			continue
 		}
 		path := filepath.Join(dir, name)
-		info, err := os.Stat(path) // follows symlinks, as statSync does
+		info, err := os.Lstat(path)
 		if err != nil {
 			d.Diagnostics = append(d.Diagnostics, "cannot stat "+path+": "+err.Error())
 			continue
+		}
+		// A symlink is judged by where it resolves, not by its name. One that
+		// resolves nowhere is skipped, as is one that leaves the input.
+		linkReal := ""
+		if info.Mode()&os.ModeSymlink != 0 {
+			linkReal, err = filepath.EvalSymlinks(path)
+			if err != nil {
+				d.Diagnostics = append(d.Diagnostics, "cannot resolve "+path+": "+err.Error())
+				continue
+			}
+			if linkReal != rootReal && !strings.HasPrefix(linkReal, rootReal+string(filepath.Separator)) {
+				continue
+			}
+			info, err = os.Stat(linkReal) // the kind of the resolved target decides
+			if err != nil {
+				d.Diagnostics = append(d.Diagnostics, "cannot stat "+path+": "+err.Error())
+				continue
+			}
 		}
 		if info.IsDir() {
 			lower := strings.ToLower(name)
 			if (ignoreNM && strings.HasPrefix(name, ".")) || containsString(d.ignoreDirs, lower) || (ignoreNM && lower == "node_modules") {
 				continue
 			}
-			d.walk(path, ignoreNM, re, out, ancestors)
+			// A plain directory carries the real path of its parent forward, so
+			// no extra lookup is needed; a linked directory resolved above.
+			childReal := filepath.Join(dirReal, name)
+			if linkReal != "" {
+				childReal = linkReal
+			}
+			if containsString(ancestors, childReal) {
+				d.Diagnostics = append(d.Diagnostics, "symlink loop skipped: "+path+" -> "+childReal)
+				continue
+			}
+			d.walk(path, childReal, rootReal, ignoreNM, re, out, ancestors)
 			continue
 		}
 		if re.MatchString(path) {

@@ -105,13 +105,47 @@ func TestSymlinkLoopsEndWithADiagnostic(t *testing.T) {
 		t.Fatalf("the real file is typed: %v", maps)
 	}
 	joined := strings.Join(rep.Warnings, "\n")
-	for _, want := range []string{"symlink loop skipped", "too many levels"} {
+	// The looped pair cannot be resolved at all, and the links that point back
+	// into the walked directories are cut by the descent path.
+	for _, want := range []string{"symlink loop skipped", "cannot resolve"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("want a warning containing %q, got:\n%s", want, joined)
 		}
 	}
 	if len(maps) != 1 {
 		t.Errorf("the loops must not duplicate the file: %v", maps)
+	}
+}
+
+// A directory link or a file link out of the input contributes no files: only
+// the files the input really holds are typed.
+func TestFilesBehindLinksOutOfTheInputAreNotTyped(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("creating symlinks needs privileges on Windows")
+	}
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "outside_module.ts"), []byte("export const o = 1;\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"name":"links"}`), 0o644)
+	if err := os.WriteFile(filepath.Join(dir, "app.ts"), []byte("export const a = 1;\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Skip("cannot create symlink: " + err.Error())
+		}
+	}
+	must(os.Symlink(outside, filepath.Join(dir, "shared")))
+	must(os.Symlink(filepath.Join(outside, "outside_module.ts"), filepath.Join(dir, "helper.ts")))
+	maps, _ := runDir(t, dir, 1, Env{}, Budget{})
+	if len(maps) != 1 {
+		t.Fatalf("only the real file of the input is typed: %v", maps)
+	}
+	if len(maps["app.ts"]) == 0 {
+		t.Fatalf("the real file is typed: %v", maps)
 	}
 }
 

@@ -77,6 +77,38 @@ func TestDiscoverySymlinkLoopEndsWithDiagnostic(t *testing.T) {
 	}
 }
 
+// Discovery follows the rule of getAllFiles in astgen: a link counts only when
+// it resolves back under the input, a link into another tree contributes
+// nothing, a loop back into the walked directories ends the descent, and a
+// dangling link is skipped without ending discovery.
+func TestDiscoveryLinksStayInTheInput(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("creating symlinks needs privileges on Windows")
+	}
+	root := t.TempDir()
+	touch(t, root,
+		"input/app.ts", "input/lib/inner.ts",
+		"outside/outside_module.ts", "outside/deeper/also_outside.ts")
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Skip("cannot create symlink: " + err.Error())
+		}
+	}
+	must(os.Symlink("../outside", filepath.Join(root, "input", "shared")))
+	must(os.Symlink("../outside/outside_module.ts", filepath.Join(root, "input", "helper.ts")))
+	must(os.Symlink("lib", filepath.Join(root, "input", "alias")))
+	must(os.Symlink(".", filepath.Join(root, "input", "loop")))
+	must(os.Symlink("nowhere.ts", filepath.Join(root, "input", "dangling.ts")))
+	got := rels(root, NewDiscovery(Env{}).SourceFiles(filepath.Join(root, "input")))
+	// The in-tree link is descended, so its files are listed under the link's
+	// name as well; the loop and the dangling link add nothing.
+	want := []string{"input/alias/inner.ts", "input/app.ts", "input/lib/inner.ts"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("got  %v\nwant %v", got, want)
+	}
+}
+
 func TestLeftOutByDiscovery(t *testing.T) {
 	d := NewDiscovery(Env{})
 	root := filepath.FromSlash("/p")
