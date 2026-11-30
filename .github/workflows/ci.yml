@@ -14,7 +14,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # ruby/setup-ruby has no Ruby builds for the ubuntu-26.04 image ubuntu-latest now maps to
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       id-token: write
@@ -132,7 +133,8 @@ jobs:
   # and testing on one interpreter cannot show that, so build with the oldest supported Ruby and
   # then run the suite against each of them in turn.
   ruby-matrix:
-    runs-on: ubuntu-latest
+    # ruby/setup-ruby has no Ruby builds for the ubuntu-26.04 image ubuntu-latest now maps to
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
