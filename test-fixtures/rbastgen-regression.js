@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
-  rmSync
+  rmSync,
+  writeFileSync
 } from "node:fs";
+import { resolveCommandPath } from "@appthreat/atom-common";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,9 +24,9 @@ const repoRoot = dirname(__dirname);
 const fixtureRoot = join(__dirname, "projects", "ruby-parsing");
 const wrapper = join(repoRoot, "rbastgen.js");
 
-function runWrapper(args, { env = {} } = {}) {
+function runWrapper(args, { env = {}, cwd = repoRoot } = {}) {
   const result = spawnSync(process.execPath, [wrapper, ...args], {
-    cwd: repoRoot,
+    cwd,
     encoding: "utf-8",
     env: { ...process.env, ...env }
   });
@@ -82,16 +86,76 @@ function nodesOfType(ast, type) {
 }
 
 const parserInfo = runWrapper(["--parser-info"]);
-assert.equal(parserInfo.status, 0, "rbastgen --parser-info should exit 0");
-if (/Ruby is not installed/.test(parserInfo.stdout + parserInfo.stderr)) {
+if (
+  /Ruby is not installed|Ruby was not found/.test(
+    parserInfo.stdout + parserInfo.stderr
+  )
+) {
+  assert.notEqual(parserInfo.status, 0, "a missing Ruby must exit non-zero");
   console.log("rbastgen tests skipped: no supported Ruby on the PATH");
   process.exit(0);
 }
+if (/ruby_ast_gen was not found/.test(parserInfo.stdout + parserInfo.stderr)) {
+  console.log(
+    "rbastgen tests skipped: plugins are not built (run `bash build.sh`)"
+  );
+  process.exit(0);
+}
+assert.equal(parserInfo.status, 0, "rbastgen --parser-info should exit 0");
 if (!/Parser backend:/.test(parserInfo.stdout)) {
   console.log(
     "rbastgen tests skipped: plugins are not built (run `bash build.sh`)"
   );
   process.exit(0);
+}
+
+// A run started from a directory that holds the Ruby installation (a home directory with rvm or
+// rbenv) still finds that Ruby: only the scanned input is excluded from the lookup, never the
+// working directory.
+{
+  const rubyOnPath = resolveCommandPath(process.env.RUBY_CMD || "ruby");
+  if (rubyOnPath) {
+    const fromAbove = runWrapper(["--parser-info"], {
+      cwd: dirname(dirname(rubyOnPath))
+    });
+    assert.equal(
+      fromAbove.status,
+      0,
+      `rbastgen started above the Ruby installation must still find it: ${fromAbove.stdout}${fromAbove.stderr}`
+    );
+    assert.match(fromAbove.stdout, /Parser backend:/);
+  }
+}
+
+// A Ruby that exists only inside the scanned input is never run, and the run says so and exits
+// non-zero.
+if (process.platform !== "win32") {
+  const input = mkdtempSync(join(tmpdir(), "atom-parsetools-ruby-input-"));
+  try {
+    mkdirSync(join(input, "bin"));
+    const planted = join(input, "bin", "ruby");
+    writeFileSync(planted, "#!/bin/sh\necho 'ruby 3.4.0'\ntouch \"$0.ran\"\n");
+    chmodSync(planted, 0o755);
+    const run = runWrapper(["-i", input, "-o", join(input, "out")], {
+      cwd: input,
+      env: { PATH: join(input, "bin"), RUBY_CMD: "", ATOM_RUBY_HOME: "" }
+    });
+    assert.notEqual(
+      run.status,
+      0,
+      "a run without a usable Ruby exits non-zero"
+    );
+    assert.match(
+      run.stdout + run.stderr,
+      /Ruby was not found in the PATH directories outside the scanned project/
+    );
+    assert.ok(
+      !existsSync(`${planted}.ran`),
+      "the Ruby inside the input was not started"
+    );
+  } finally {
+    rmSync(input, { recursive: true, force: true });
+  }
 }
 
 // The bundle must be loadable under any supported Ruby ABI, which means nothing in it may be a
@@ -112,7 +176,10 @@ assert.deepEqual(
 const backend = /Parser backend: (\S+)/.exec(parserInfo.stdout)?.[1];
 const parserGem = /Parser gem: (\S+)/.exec(parserInfo.stdout)?.[1];
 const prismGem = /Prism gem: (\S+)/.exec(parserInfo.stdout)?.[1];
-assert.match(backend ?? "", /^(Prism::Translation::Parser\d+|Parser::Ruby\d+)$/);
+assert.match(
+  backend ?? "",
+  /^(Prism::Translation::Parser\d+|Parser::Ruby\d+)$/
+);
 assert.notEqual(parserGem, "unavailable", "the vendored parser gem must load");
 assert.notEqual(prismGem, "unavailable", "the runtime's prism gem must load");
 
@@ -124,7 +191,10 @@ assert.notEqual(prismGem, "unavailable", "the runtime's prism gem must load");
 const vendoredParser = filesUnder(bundleRoot)
   .map((file) => /specifications\/parser-(.+)\.gemspec$/.exec(file)?.[1])
   .find(Boolean);
-assert.ok(vendoredParser, "no parser gemspec is vendored; RubyGems cannot activate the gem");
+assert.ok(
+  vendoredParser,
+  "no parser gemspec is vendored; RubyGems cannot activate the gem"
+);
 assert.equal(
   parserGem,
   vendoredParser,
@@ -201,7 +271,9 @@ try {
     "Sorbet strictness and frozen_string_literal should be reported as data"
   );
   const defs = nodesOfType(typed, "def");
-  const withSig = defs.filter((node) => node.has_sig === true).map((n) => n.name);
+  const withSig = defs
+    .filter((node) => node.has_sig === true)
+    .map((n) => n.name);
   assert.deepEqual(
     withSig,
     ["greet", "maybe_count", "log_it"],

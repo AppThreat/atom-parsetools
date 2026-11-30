@@ -8,7 +8,7 @@ information. It installs four commands:
   type map of every file.
 - `phpastgen` writes the AST of PHP projects with a vendored nikic/php-parser.
 - `rbastgen` writes the AST of Ruby projects with AppThreat's
-  [`ruby_ast_gen`](https://github.com/AppThreat/ruby_ast_gen) gem (2.0.1).
+  [`ruby_ast_gen`](https://github.com/AppThreat/ruby_ast_gen) gem (2.1.0).
 - `scalasem` writes a Scala semantics report from the compiler's own output.
 
 Version 2 adds native type maps. `parsa` ("parse for atom") is a Go binary built on TypeScript 7's

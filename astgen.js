@@ -27,7 +27,7 @@ import {
   realpathSync,
   statSync
 } from "fs";
-import { getAllFiles } from "@appthreat/atom-common";
+import { getAllFiles, isPathInside } from "@appthreat/atom-common";
 import { exitWithSupervisor } from "./supervise.js";
 import { writeJsonStream } from "./lib/streamJson.js";
 import {
@@ -41,6 +41,16 @@ import { parseSvelteFile, parseSvelteScriptBuffer } from "./svelteAst.js";
 import { parseAstroFile, parseAstroFrontmatterOnly } from "./astroAst.js";
 import { parseHtmlFile } from "./htmlAst.js";
 import { lowerEmberFile } from "./emberAst.js";
+
+// Windows searches the working directory of the process for a bare command name before PATH,
+// and here the working directory is the project being analysed. The variable makes the system
+// skip that directory for every child this run starts. Nothing has been spawned at this point.
+if (
+  process.platform === "win32" &&
+  !process.env.NoDefaultCurrentDirectoryInExePath
+) {
+  process.env.NoDefaultCurrentDirectoryInExePath = "1";
+}
 
 // Printed by `astgen --version`. Downstream frontends (e.g. chen's jssrc2cpg)
 // fold this into their parse-cache fingerprint, so it MUST be bumped whenever
@@ -509,6 +519,35 @@ const isUnderRoot = (file, root) => {
 };
 
 /**
+ * The real path of `src`, or undefined when it cannot be resolved.
+ */
+const realPathOrUndefined = (src) => {
+  try {
+    return realpathSync.native(src);
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Whether `file` is a regular file whose real path lies under `srcRealRoot`, the real path of the
+ * source root. A tsconfig can name a file under the source root that is a link to another tree
+ * (`shared -> ../outside`); such a file is not the project's and stays out of the output, the same
+ * rule getAllFiles applies while walking.
+ */
+const isRealFileUnder = (file, srcRealRoot) => {
+  if (!srcRealRoot) {
+    return false;
+  }
+  try {
+    const realPath = realpathSync.native(file);
+    return isPathInside(realPath, srcRealRoot) && statSync(realPath).isFile();
+  } catch {
+    return false;
+  }
+};
+
+/**
  * Whether discovery would have left out `file`, which sits under `srcRoot`:
  * a directory on the way is a dot directory, node_modules, or a name the
  * ignore list or the ignore pattern covers, or the file's own name is a dotfile
@@ -576,7 +615,9 @@ const getAllSrcJSAndTSFiles = (src) => {
   return Promise.all([allFilesPromise, bundledFilesPromise]).then(
     ([allFiles, bundledFiles]) =>
       [...new Set([...allFiles, ...bundledFiles])]
-        .filter((file) => !isExcludedTestFile(file) && !isExcludedMinifiedFile(file))
+        .filter(
+          (file) => !isExcludedTestFile(file) && !isExcludedMinifiedFile(file)
+        )
         .sort()
   );
 };
@@ -644,7 +685,11 @@ const toSvelteAst = (file) => {
  */
 const toEmberAst = (file, projectType) => {
   const lowered = lowerEmberFile(file, readFileSync(file, "utf-8"));
-  const ast = codeToJsAst(file.replace(/\.(hbs|gjs)$/, ".jsx").replace(/\.gts$/, ".tsx"), lowered, projectType);
+  const ast = codeToJsAst(
+    file.replace(/\.(hbs|gjs)$/, ".jsx").replace(/\.gts$/, ".tsx"),
+    lowered,
+    projectType
+  );
   if (ast) ast.loweredSource = lowered;
   return ast;
 };
@@ -668,9 +713,14 @@ const toHtmlAst = (file) => {
  */
 const toAstroAst = (file) => {
   const code = readFileSync(file, "utf-8");
-  const options = makeBabelOptions(babelParserOptions, file.replace(/\.astro$/, ".tsx"), [], {
-    enableJsxSyntax: true
-  });
+  const options = makeBabelOptions(
+    babelParserOptions,
+    file.replace(/\.astro$/, ".tsx"),
+    [],
+    {
+      enableJsxSyntax: true
+    }
+  );
   try {
     return parseAstroFile(file, code, options);
   } catch (err) {
@@ -768,7 +818,8 @@ const vueBindRegex = /(:\[)([\s\S]*?)(\])/gi;
 const vuePropRegex = /\s([.:@#])([\w.:-]*?=)/gi;
 // A directive with an argument and modifiers: `v-on:click.stop=`, `v-model.trim=`. JSX allows one
 // `:` in a name (`v-on:click`), never a `.`.
-const vueDirectiveModifierRegex = /(\sv-[\w-]+)((?::[\w-]+)?(?:[.:][\w-]+)+)(=)/gi;
+const vueDirectiveModifierRegex =
+  /(\sv-[\w-]+)((?::[\w-]+)?(?:[.:][\w-]+)+)(=)/gi;
 // `vueOpenImgTag` closed `<img ... >` by replacing the space before `>` with
 // `/`. Its `[\s\S]+?` could run away across lines: anchored at an `<img>` whose
 // own `>` has no preceding space, it matched up to a later tag's ` >` and
@@ -958,7 +1009,8 @@ const vueGeometryPreserved = (original, candidate) => {
   return true;
 };
 
-const isVueTagWhitespace = (c) => c === " " || c === "\t" || c === "\n" || c === "\r" || c === "\f";
+const isVueTagWhitespace = (c) =>
+  c === " " || c === "\t" || c === "\n" || c === "\r" || c === "\f";
 
 // A JSX attribute name: an identifier that may contain `-`, optionally
 // namespaced once with `:`.
@@ -1196,7 +1248,10 @@ const maskVueTemplateTags = (code, skipRanges) => {
     // the attribute list ends before a self-closing `/`, which is not part
     // of the last attribute's name
     let attributesEnd = tagEnd;
-    while (attributesEnd > nameEnd && isVueTagWhitespace(code[attributesEnd - 1])) {
+    while (
+      attributesEnd > nameEnd &&
+      isVueTagWhitespace(code[attributesEnd - 1])
+    ) {
       attributesEnd--;
     }
     if (code[attributesEnd - 1] === "/") {
@@ -1333,7 +1388,12 @@ const cleanVueCodeForParsing = (code, { includeScripts = true } = {}) => {
       })
       .replace(vueDirectiveModifierRegex, (match, grA, grB, grC) => {
         const argument = grB.startsWith(":") ? grB.slice(0, 1) : "";
-        return grA + argument + grB.slice(argument.length).replace(/[.:]/g, "-") + grC;
+        return (
+          grA +
+          argument +
+          grB.slice(argument.length).replace(/[.:]/g, "-") +
+          grC
+        );
       }),
     scriptRanges
   );
@@ -2053,12 +2113,16 @@ const createTscProgramConfig = (srcFiles, src, program = {}) => {
     configPath
   );
   // A tsconfig without `include` lists every file under its directory, so a
-  // file discovery left out stays out of the program too; files outside the
-  // source root are other projects' and stay in.
+  // file discovery left out stays out of the program too, and so does a file
+  // under the source root whose real path leaves it; files outside the source
+  // root are other projects' and stay in.
   const srcRoot = resolve(src);
+  const srcRealRoot = realPathOrUndefined(srcRoot);
   const configFileNames = parsedConfig.fileNames.filter(
     (file) =>
-      (!isUnderRoot(file, srcRoot) || !isLeftOutByDiscovery(file, srcRoot)) &&
+      (!isUnderRoot(file, srcRoot) ||
+        (!isLeftOutByDiscovery(file, srcRoot) &&
+          isRealFileUnder(file, srcRealRoot))) &&
       !isOtherProjectsFile(file, program)
   );
   const rootNames = [...new Set([...srcFiles, ...configFileNames])].sort();
@@ -2288,10 +2352,7 @@ function createTsc(srcFiles, src, typeProject) {
 
     const safeTypeWithContextToString = (node, context) => {
       try {
-        return normalizeTypeString(
-          typeToBoundedString(node, context),
-          context
-        );
+        return normalizeTypeString(typeToBoundedString(node, context), context);
       } catch (err) {
         return "any";
       }
@@ -2973,7 +3034,8 @@ function createTsc(srcFiles, src, typeProject) {
 
 /**
  * Expand the set of output files to include the source files that tsconfig
- * pulls in (that live under the source root), mirroring the program root names.
+ * pulls in (that live under the source root, by real path as well as by name),
+ * mirroring the program root names.
  * Computed from the parsed tsconfig alone so no TypeScript program has to be
  * built on the main thread.
  */
@@ -2982,18 +3044,27 @@ const expandSrcFilesWithRootNames = (srcFiles, rootNames, src) => {
     return srcFiles;
   }
   const srcRoot = resolve(src);
+  const srcRealRoot = realPathOrUndefined(srcRoot);
   const srcFileByResolvedPath = new Map(
     srcFiles.map((file) => [resolve(file), file])
+  );
+  // A configuration that reaches a file through an in-tree link (alias -> lib) names it a second
+  // time; the file is already in the output under the name discovery gave it.
+  const listedRealPaths = new Set(
+    srcFiles.map((file) => realPathOrUndefined(file)).filter(Boolean)
   );
   for (const file of rootNames) {
     const resolvedFile = resolve(file);
     if (
       isUnderRoot(resolvedFile, srcRoot) &&
+      isRealFileUnder(resolvedFile, srcRealRoot) &&
       /\.(?:js|jsx|cjs|mjs|ts|tsx|mts|cts)$/.test(file) &&
       !isExcludedTestFile(file) &&
       !isExcludedMinifiedFile(file) &&
-      !srcFileByResolvedPath.has(resolvedFile)
+      !srcFileByResolvedPath.has(resolvedFile) &&
+      !listedRealPaths.has(realPathOrUndefined(resolvedFile))
     ) {
+      listedRealPaths.add(realPathOrUndefined(resolvedFile));
       srcFileByResolvedPath.set(
         resolvedFile,
         join(src, relative(srcRoot, resolvedFile))
@@ -3067,13 +3138,20 @@ const findTypeProjects = (projectFiles, src) => {
     }
     const dir = dirname(path);
     if (dir === rootConfigDir || isUnderRoot(dir, srcRoot)) {
-      configsByDir.set(dir, [...(configsByDir.get(dir) ?? []), { path, config }]);
+      configsByDir.set(dir, [
+        ...(configsByDir.get(dir) ?? []),
+        { path, config }
+      ]);
     }
-    for (const ref of Array.isArray(config.references) ? config.references : []) {
+    for (const ref of Array.isArray(config.references)
+      ? config.references
+      : []) {
       if (typeof ref?.path === "string" && ref.path.trim() !== "") {
         // a reference names a configuration file, or a directory whose
         // tsconfig.json it means
-        consider(tsc.resolveProjectReferencePath({ path: resolve(dir, ref.path) }));
+        consider(
+          tsc.resolveProjectReferencePath({ path: resolve(dir, ref.path) })
+        );
       }
     }
   };
@@ -3235,8 +3313,14 @@ const positiveMsFromEnv = (name, fallback) => {
   const v = Number.parseInt(process.env[name] ?? "", 10);
   return Number.isFinite(v) && v > 0 ? v : fallback;
 };
-const TYPE_FILE_BUDGET_MS = positiveMsFromEnv("ASTGEN_TYPE_FILE_TIMEOUT_MS", 60000);
-const TYPE_PROGRAM_BUDGET_MS = positiveMsFromEnv("ASTGEN_TYPE_PROGRAM_TIMEOUT_MS", 300000);
+const TYPE_FILE_BUDGET_MS = positiveMsFromEnv(
+  "ASTGEN_TYPE_FILE_TIMEOUT_MS",
+  60000
+);
+const TYPE_PROGRAM_BUDGET_MS = positiveMsFromEnv(
+  "ASTGEN_TYPE_PROGRAM_TIMEOUT_MS",
+  300000
+);
 const TYPE_BUDGET_POLL_MS = 100;
 
 /**
@@ -3249,12 +3333,23 @@ const TYPE_BUDGET_POLL_MS = 100;
  * back as before. `program`, when the run has nested projects, names the project whose program the
  * worker builds, and its budget records carry that project's label.
  */
-const runSupervisedTypeWorker = async (files, projectFiles, options, index = 0, program) => {
+const runSupervisedTypeWorker = async (
+  files,
+  projectFiles,
+  options,
+  index = 0,
+  program
+) => {
   const workerEntry = fileURLToPath(import.meta.url);
   const project = program?.label ? { project: program.label } : {};
   const record = (fields) => {
     try {
-      writeManifestRecord(options.output, { kind: "type_budget", engine: "ts6", ...project, ...fields });
+      writeManifestRecord(options.output, {
+        kind: "type_budget",
+        engine: "ts6",
+        ...project,
+        ...fields
+      });
     } catch (err) {
       console.error("astgen: cannot write the manifest:", err?.message);
     }
@@ -3282,11 +3377,22 @@ const runSupervisedTypeWorker = async (files, projectFiles, options, index = 0, 
         if (settled || stopping) return;
         stopping = value;
         clearInterval(timer);
-        worker.terminate().catch(() => {}).finally(() => settle(value));
+        worker
+          .terminate()
+          .catch(() => {})
+          .finally(() => settle(value));
       };
       try {
         worker = new Worker(workerEntry, {
-          workerData: { kind: "astgen-typegen", shard: remaining, projectFiles, options, index, announce: true, program }
+          workerData: {
+            kind: "astgen-typegen",
+            shard: remaining,
+            projectFiles,
+            options,
+            index,
+            announce: true,
+            program
+          }
         });
       } catch (err) {
         console.error("Unable to start astgen type worker:", err?.message);
@@ -3306,13 +3412,25 @@ const runSupervisedTypeWorker = async (files, projectFiles, options, index = 0, 
         console.error("astgen type worker failed:", err?.message || err);
         settle({ status: "failed" });
       });
-      worker.on("exit", (code) => settle(stopping ?? { status: code === 0 ? "done" : "failed" }));
+      worker.on("exit", (code) =>
+        settle(stopping ?? { status: code === 0 ? "done" : "failed" })
+      );
       timer = setInterval(() => {
         const now = Date.now();
-        if (current === undefined && now - phaseStart > TYPE_PROGRAM_BUDGET_MS) {
+        if (
+          current === undefined &&
+          now - phaseStart > TYPE_PROGRAM_BUDGET_MS
+        ) {
           stop({ status: "program-timeout", ms: now - phaseStart });
-        } else if (current !== undefined && now - currentStart > TYPE_FILE_BUDGET_MS) {
-          stop({ status: "file-timeout", file: current, ms: now - currentStart });
+        } else if (
+          current !== undefined &&
+          now - currentStart > TYPE_FILE_BUDGET_MS
+        ) {
+          stop({
+            status: "file-timeout",
+            file: current,
+            ms: now - currentStart
+          });
         }
       }, TYPE_BUDGET_POLL_MS);
     });
@@ -3327,16 +3445,28 @@ const runSupervisedTypeWorker = async (files, projectFiles, options, index = 0, 
       console.error(
         `astgen: the TypeScript 6 program${of} was not built within ${TYPE_PROGRAM_BUDGET_MS} ms (ASTGEN_TYPE_PROGRAM_TIMEOUT_MS); writing ASTs without types.`
       );
-      record({ reason: "program-wall-time", limit_ms: TYPE_PROGRAM_BUDGET_MS, files: remaining.length });
+      record({
+        reason: "program-wall-time",
+        limit_ms: TYPE_PROGRAM_BUDGET_MS,
+        files: remaining.length
+      });
       // types stay on for the run's records (file_error); only the type collection is skipped
-      await processFilesInline(remaining, { ...options, typesGivenUp: true }, undefined);
+      await processFilesInline(
+        remaining,
+        { ...options, typesGivenUp: true },
+        undefined
+      );
       return true;
     }
     // file-timeout: the file's AST is written before its types are collected
     console.error(
       `astgen: typing ${outcome.file} took longer than ${TYPE_FILE_BUDGET_MS} ms (ASTGEN_TYPE_FILE_TIMEOUT_MS); it has no types.`
     );
-    record({ reason: "file-wall-time", file: outcome.file, limit_ms: TYPE_FILE_BUDGET_MS });
+    record({
+      reason: "file-wall-time",
+      file: outcome.file,
+      limit_ms: TYPE_FILE_BUDGET_MS
+    });
     remaining = remaining.slice(remaining.indexOf(outcome.file) + 1);
   }
   return true;
@@ -3425,7 +3555,10 @@ let nativeTypesWritten = false;
  */
 const runNativeTypePhase = async (options) => {
   const warnOnce = (message) => console.error(`astgen: ${message}`);
-  const { engine: requested, requestedBy } = requestedEngine(process.env, warnOnce);
+  const { engine: requested, requestedBy } = requestedEngine(
+    process.env,
+    warnOnce
+  );
   const writeRecord = (engine, fallbackReason, extra = {}) => {
     try {
       writeManifestRecord(
@@ -3449,7 +3582,8 @@ const runNativeTypePhase = async (options) => {
   }
   const found = findNativeBinary({
     env: process.env,
-    astgenDir: dirname(fileURLToPath(import.meta.url))
+    astgenDir: dirname(fileURLToPath(import.meta.url)),
+    excludeRoot: options.src
   });
   let outcome;
   if (found.error) {
@@ -3464,11 +3598,15 @@ const runNativeTypePhase = async (options) => {
       onFile: (rel, dest) => console.log("Converted types for", rel, "to", dest)
     });
   }
-  writeRecord(outcome.ok ? "native" : "ts6", outcome.ok ? undefined : outcome.reason, {
-    bin: found.path,
-    report: outcome.report,
-    files: outcome.files
-  });
+  writeRecord(
+    outcome.ok ? "native" : "ts6",
+    outcome.ok ? undefined : outcome.reason,
+    {
+      bin: found.path,
+      report: outcome.report,
+      files: outcome.files
+    }
+  );
   if (!outcome.ok) {
     warnOnce(
       requestedBy === "env"
@@ -3481,18 +3619,41 @@ const runNativeTypePhase = async (options) => {
     console.error(`astgen: native types: warning: ${w}`);
   }
   for (const d of outcome.report?.diagnostics ?? []) {
-    console.error(`astgen: native types: ${d.file}: ${d.reason}${d.detail ? ` (${d.detail})` : ""}`);
+    console.error(
+      `astgen: native types: ${d.file}: ${d.reason}${d.detail ? ` (${d.detail})` : ""}`
+    );
   }
   nativeTypesWritten = true;
   return true;
+};
+
+/** An input that cannot be read; main reports its message and exits non-zero. */
+class InputError extends Error {}
+
+/**
+ * Runs the file discovery for `src`. Discovery throws when the input itself cannot be resolved or
+ * read (a missing path, a file where a directory is expected, a directory without permission);
+ * that ends the run with a message instead of an empty output.
+ */
+const discoverInput = async (discover, src) => {
+  try {
+    return await discover();
+  } catch (err) {
+    throw new InputError(
+      `astgen: cannot read the input directory ${src}: ${err?.message || err}`
+    );
+  }
 };
 
 /**
  * Generate AST for JavaScript or TypeScript
  */
 const createJSAst = async (options) => {
+  const discovered = await discoverInput(
+    () => getAllSrcJSAndTSFiles(options.src),
+    options.src
+  );
   try {
-    const discovered = await getAllSrcJSAndTSFiles(options.src);
     let srcFiles = [...discovered].sort();
 
     if (!options.tsTypes) {
@@ -3551,11 +3712,25 @@ const createJSAst = async (options) => {
 
       // one worker over every file, in order, builds the same program the inline path would, so
       // the output is the same; the worker is there so that the budgets can stop it
-      if (await runSupervisedTypeWorker(files, groupProjectFiles, options, 0, program)) {
+      if (
+        await runSupervisedTypeWorker(
+          files,
+          groupProjectFiles,
+          options,
+          0,
+          program
+        )
+      ) {
         continue;
       }
-      console.error("Falling back to inline type generation, without its budgets, after a worker failure.");
-      const ts = createTsc(groupProjectFiles, program?.src ?? options.src, program);
+      console.error(
+        "Falling back to inline type generation, without its budgets, after a worker failure."
+      );
+      const ts = createTsc(
+        groupProjectFiles,
+        program?.src ?? options.src,
+        program
+      );
       await processFilesInline(files, options, ts);
     }
   } catch (err) {
@@ -3573,7 +3748,10 @@ const MB = 1024 * 1024;
 // the parse and the write run in a child process with a heap of their own.
 const needsLargeAstHeap = (bytes) => {
   const { heap_size_limit, used_heap_size } = getHeapStatistics();
-  return bytes * AST_HEAP_BYTES_PER_SOURCE_BYTE > 0.6 * (heap_size_limit - used_heap_size);
+  return (
+    bytes * AST_HEAP_BYTES_PER_SOURCE_BYTE >
+    0.6 * (heap_size_limit - used_heap_size)
+  );
 };
 
 // The heap for that child: half again the estimate plus room for the parser, never less than
@@ -3584,7 +3762,8 @@ const largeAstHeapMb = (bytes) => {
   if (fromEnv > 0) {
     return fromEnv;
   }
-  const wanted = Math.ceil((bytes * AST_HEAP_BYTES_PER_SOURCE_BYTE * 1.5) / MB) + 512;
+  const wanted =
+    Math.ceil((bytes * AST_HEAP_BYTES_PER_SOURCE_BYTE * 1.5) / MB) + 512;
   const current = Math.ceil(getHeapStatistics().heap_size_limit / MB);
   const ceiling = Math.floor((totalmem() * 0.75) / MB);
   return Math.max(current, Math.min(wanted, ceiling));
@@ -3602,7 +3781,12 @@ const writeAstInLargeHeap = (file, bytes, options) => {
     [
       `--max-old-space-size=${heapMb}`,
       join(dirname(fileURLToPath(import.meta.url)), "lib", "largeFileAst.js"),
-      JSON.stringify({ file, type: options.type, src: options.src, output: options.output })
+      JSON.stringify({
+        file,
+        type: options.type,
+        src: options.src,
+        output: options.output
+      })
     ],
     {
       encoding: "utf8",
@@ -3660,7 +3844,10 @@ const processFile = (file, options, ts) => {
  * Generate AST for .vue files
  */
 const createVueAst = async (options) => {
-  const srcFiles = await getAllFiles(options.src, ".vue");
+  const srcFiles = await discoverInput(
+    () => getAllFiles(options.src, ".vue"),
+    options.src
+  );
   for (const file of srcFiles) {
     try {
       const ast = toVueAst(file);
@@ -3812,7 +3999,7 @@ async function main(argvs) {
     }
     await start(args);
   } catch (e) {
-    console.error(e);
+    console.error(e instanceof InputError ? e.message : e);
     process.exit(1);
   }
 }
@@ -3824,10 +4011,21 @@ async function main(argvs) {
  * resolution is identical to the single-threaded path. `program`, when set,
  * names the project the program is built for (see partitionTypeGroups).
  */
-const runTypeGenWorker = async ({ shard, projectFiles, options, announce, program }) => {
+const runTypeGenWorker = async ({
+  shard,
+  projectFiles,
+  options,
+  announce,
+  program
+}) => {
   try {
     const ts = createTsc(projectFiles, program?.src ?? options.src, program);
-    await processFilesInline(shard, options, ts, announce ? (file) => parentPort?.postMessage({ file }) : undefined);
+    await processFilesInline(
+      shard,
+      options,
+      ts,
+      announce ? (file) => parentPort?.postMessage({ file }) : undefined
+    );
     parentPort?.postMessage({ done: true });
   } catch (err) {
     console.error(err);

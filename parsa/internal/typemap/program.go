@@ -439,9 +439,10 @@ func BuildSetup(src string, projectFiles []string, disc *Discovery, checkers int
 			underlayDefaults(o, defaults)
 			emulateBaseURL(o)
 			opts = o
+			srcReal := RealRoot(src)
 			for _, f := range p.FileNames() {
 				ff := string(f)
-				if IsUnderRoot(filepath.FromSlash(ff), src) && disc.IsLeftOutByDiscovery(filepath.FromSlash(ff), src) {
+				if IsUnderRoot(filepath.FromSlash(ff), src) && (disc.IsLeftOutByDiscovery(filepath.FromSlash(ff), src) || !IsRealFileUnder(filepath.FromSlash(ff), srcReal)) {
 					continue
 				}
 				if spec.isOtherProjectsFile(filepath.FromSlash(ff)) {
@@ -512,9 +513,10 @@ func configRootNames(src string, projectFiles []string, disc *Discovery, configP
 	if configPath != "" {
 		fs := bundled.WrapFS(cachedvfs.From(osvfs.FS()))
 		if p, _ := tsoptions.GetParsedCommandLineOfConfigFile(rootedFile(configPath), forcedOptions(), nil, tsoptions.NewDefaultParseConfigHost(fs), nil); p != nil {
+			srcReal := RealRoot(src)
 			for _, f := range p.FileNames() {
 				ff := string(f)
-				if IsUnderRoot(filepath.FromSlash(ff), src) && disc.IsLeftOutByDiscovery(filepath.FromSlash(ff), src) {
+				if IsUnderRoot(filepath.FromSlash(ff), src) && (disc.IsLeftOutByDiscovery(filepath.FromSlash(ff), src) || !IsRealFileUnder(filepath.FromSlash(ff), srcReal)) {
 					continue
 				}
 				set[ff] = true

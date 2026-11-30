@@ -1,4 +1,18 @@
 import { Worker } from "node:worker_threads";
+import { isAbsolute } from "node:path";
+import { statSync } from "node:fs";
+
+// Windows searches the working directory of the process for a bare command name before PATH,
+// and the tools of this package run with the project under analysis as the working directory.
+// The variable makes the system skip that directory for every child a run starts. Defence in
+// depth: the entry scripts set it too, and the commands they spawn are resolved to absolute
+// paths regardless.
+if (
+  process.platform === "win32" &&
+  !process.env.NoDefaultCurrentDirectoryInExePath
+) {
+  process.env.NoDefaultCurrentDirectoryInExePath = "1";
+}
 
 /**
  * [pid, parent pid] pairs from the output of `ps -A -o pid=,ppid=`.
@@ -58,17 +72,45 @@ export function descendantsOf(pairs, root) {
   return found;
 }
 
+/**
+ * The taskkill of the Windows system directory. A bare name would make the
+ * operating system search the working directory first, which is the project
+ * under analysis, so the command comes from SystemRoot: taken from the
+ * environment only when it is an absolute path to an existing directory, and
+ * the default Windows directory otherwise.
+ *
+ * @param {Object} [env] Environment to read SystemRoot from
+ * @returns {string} Path of taskkill.exe
+ */
+export function taskkillCommand(env = process.env) {
+  const fromEnv = env.SystemRoot;
+  let root = "C:\\Windows";
+  if (fromEnv && isAbsolute(fromEnv)) {
+    try {
+      if (statSync(fromEnv).isDirectory()) {
+        root = fromEnv;
+      }
+    } catch {
+      // not an existing directory, the default is kept
+    }
+  }
+  return `${root}\\System32\\taskkill.exe`;
+}
+
 // Runs on its own thread: the tools parse synchronously and block on spawnSync, so a timer on the
 // main thread would not fire until the work it should interrupt is over. The helpers above are
 // embedded by source, so the worker and the tests run the same code.
 const WATCHDOG = `
 const { spawnSync } = require("node:child_process");
 const { readdirSync, readFileSync, writeSync } = require("node:fs");
+const { isAbsolute } = require("node:path");
+const { statSync } = require("node:fs");
 const { workerData } = require("node:worker_threads");
 const { pid, initialParent, isWin, pollMs, graceMs, deadline, timeLimitState } = workerData;
 ${processPairsFromPs.toString()}
 ${parentPidFromProcStat.toString()}
 ${descendantsOf.toString()}
+${taskkillCommand.toString()}
 
 const isAlive = (p) => {
   try {
@@ -88,8 +130,11 @@ const isGone = () =>
 const isLate = () => deadline > 0 && Date.now() >= deadline;
 
 // The process table, from ps or, where ps is missing (minimal and distroless images), from /proc.
+// ps starts from its system path, so a program named ps beside the tool is never what runs.
 function processPairs() {
-  const ps = spawnSync("ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf-8" });
+  const ps = spawnSync("/bin/ps", ["-A", "-o", "pid=,ppid="], {
+    encoding: "utf-8"
+  });
   if (ps.status === 0 && ps.stdout) {
     return processPairsFromPs(ps.stdout);
   }
@@ -149,7 +194,7 @@ const timer = setInterval(() => {
   );
   if (isWin) {
     // Stops this process and everything it started.
-    spawnSync("taskkill", ["/T", "/F", "/PID", String(process.pid)]);
+    spawnSync(taskkillCommand(), ["/T", "/F", "/PID", String(process.pid)]);
     return;
   }
   if (!processPairs()) {

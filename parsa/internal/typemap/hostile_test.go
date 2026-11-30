@@ -105,13 +105,94 @@ func TestSymlinkLoopsEndWithADiagnostic(t *testing.T) {
 		t.Fatalf("the real file is typed: %v", maps)
 	}
 	joined := strings.Join(rep.Warnings, "\n")
-	for _, want := range []string{"symlink loop skipped", "too many levels"} {
+	// The looped pair cannot be resolved at all, and the links that point back
+	// into the walked directories are cut by the descent path.
+	for _, want := range []string{"symlink loop skipped", "cannot resolve"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("want a warning containing %q, got:\n%s", want, joined)
 		}
 	}
 	if len(maps) != 1 {
 		t.Errorf("the loops must not duplicate the file: %v", maps)
+	}
+}
+
+// A directory link or a file link out of the input contributes no files: only
+// the files the input really holds are typed.
+func TestFilesBehindLinksOutOfTheInputAreNotTyped(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("creating symlinks needs privileges on Windows")
+	}
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "outside_module.ts"), []byte("export const o = 1;\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"name":"links"}`), 0o644)
+	if err := os.WriteFile(filepath.Join(dir, "app.ts"), []byte("export const a = 1;\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Skip("cannot create symlink: " + err.Error())
+		}
+	}
+	must(os.Symlink(outside, filepath.Join(dir, "shared")))
+	must(os.Symlink(filepath.Join(outside, "outside_module.ts"), filepath.Join(dir, "helper.ts")))
+	maps, _ := runDir(t, dir, 1, Env{}, Budget{})
+	if len(maps) != 1 {
+		t.Fatalf("only the real file of the input is typed: %v", maps)
+	}
+	if len(maps["app.ts"]) == 0 {
+		t.Fatalf("the real file is typed: %v", maps)
+	}
+}
+
+// A tsconfig without `include` lists every file under its directory, and the configuration reader
+// follows links while doing so. A linked directory or a linked file that leads out of the input is
+// still not typed and not written.
+func TestTsconfigDoesNotBringLinkedFilesFromOutside(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("creating symlinks needs privileges on Windows")
+	}
+	base := t.TempDir()
+	outside := filepath.Join(base, "outside")
+	dir := filepath.Join(base, "repo")
+	for _, d := range []string{outside, filepath.Join(dir, "src")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write := func(p, body string) {
+		t.Helper()
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(outside, "secret.ts"), "export const secret: string = 'outside';\n")
+	write(filepath.Join(outside, "x.ts"), "export const x: number = 1;\n")
+	write(filepath.Join(dir, "package.json"), `{"name":"tsconfig-links"}`)
+	write(filepath.Join(dir, "tsconfig.json"), `{"compilerOptions":{"strict":true}}`)
+	write(filepath.Join(dir, "src", "app.ts"), "export const app: number = 2;\n")
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Skip("cannot create symlink: " + err.Error())
+		}
+	}
+	must(os.Symlink("../outside", filepath.Join(dir, "shared")))
+	must(os.Symlink("../../outside/x.ts", filepath.Join(dir, "src", "helper.ts")))
+	// An in-tree alias adds nothing: its files are typed once, under their plain names.
+	must(os.Symlink("src", filepath.Join(dir, "alias")))
+	maps, _ := runDir(t, dir, 1, Env{}, Budget{})
+	if len(maps["src/app.ts"]) == 0 {
+		t.Fatalf("the real file is typed: %v", maps)
+	}
+	for name := range maps {
+		if strings.HasPrefix(name, "shared/") || strings.HasPrefix(name, "alias/") || strings.Contains(name, "helper") || strings.Contains(name, "secret") {
+			t.Errorf("a file behind a link out of the input was typed: %s (all: %v)", name, maps)
+		}
 	}
 }
 

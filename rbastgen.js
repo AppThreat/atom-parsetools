@@ -1,11 +1,21 @@
 #!/usr/bin/env node
 
-import { existsSync, readdirSync } from "node:fs";
-import { dirname, join, delimiter } from "node:path";
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { dirname, join, delimiter, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { detectRuby } from "@appthreat/atom-common";
+import { resolveCommandPath } from "@appthreat/atom-common";
 import { exitWithSupervisor } from "./supervise.js";
+
+// Windows searches the working directory of the process for a bare command name before PATH,
+// and here the working directory is the project being analysed. The variable makes the system
+// skip that directory for every child this run starts. Nothing has been spawned at this point.
+if (
+  process.platform === "win32" &&
+  !process.env.NoDefaultCurrentDirectoryInExePath
+) {
+  process.env.NoDefaultCurrentDirectoryInExePath = "1";
+}
 
 let url = import.meta.url;
 if (!url.startsWith("file://")) {
@@ -99,6 +109,60 @@ function spawnTimeout() {
   return Number.isNaN(timeout) ? undefined : timeout;
 }
 
+/** Printed when the lookup finds no Ruby to run. */
+export const RUBY_NOT_FOUND =
+  "Ruby was not found in the PATH directories outside the scanned project.";
+
+/**
+ * The directory whose programs a run must not start: the -i/--input of the generator, or the
+ * directory of a single-file input, else ATOM_CWD when chen sets it.
+ *
+ * @param {string[]} argvs arguments forwarded to ruby_ast_gen
+ * @returns {string | undefined}
+ */
+export function rubyExcludeRoot(argvs) {
+  let input;
+  for (let i = 0; i < argvs.length; i++) {
+    const arg = argvs[i];
+    if ((arg === "-i" || arg === "--input") && i + 1 < argvs.length) {
+      input = argvs[i + 1];
+    } else if (arg.startsWith("--input=")) {
+      input = arg.slice("--input=".length);
+    }
+  }
+  if (input) {
+    const cwd = process.env.ATOM_CWD || process.cwd();
+    const inputPath = resolve(cwd, input);
+    try {
+      return statSync(inputPath).isFile() ? dirname(inputPath) : inputPath;
+    } catch {
+      return inputPath;
+    }
+  }
+  return process.env.ATOM_CWD || undefined;
+}
+
+/**
+ * Whether the Ruby at `rubyPath` is one of RUBY_VERSIONS_NEEDED.
+ *
+ * @param {string} rubyPath absolute path of the interpreter
+ * @param {Object} env environment of the run
+ * @returns {boolean}
+ */
+function isSupportedRuby(rubyPath, env) {
+  const result = spawnSync(rubyPath, ["--version"], {
+    encoding: "utf-8",
+    env
+  });
+  if (result.status !== 0 || result.error || !result.stdout) {
+    return false;
+  }
+  const versionStr = result.stdout.trim().replaceAll("\r", "");
+  return RUBY_VERSIONS_NEEDED.some((needed) =>
+    versionStr.startsWith(`ruby ${needed.replaceAll(".x", ".")}`)
+  );
+}
+
 function main(argvs) {
   const cwd = process.env.ATOM_CWD || process.cwd();
   const bundle = bundleHome();
@@ -140,19 +204,27 @@ function main(argvs) {
       env.PATH = `${rubyBinDir}${delimiter}${env.PATH}`;
     }
   }
-  let rubyFound = false;
-  for (const rubyVersion of RUBY_VERSIONS_NEEDED) {
-    if (rubyCmd === "ruby" && detectRuby(rubyVersion)) {
-      rubyFound = true;
-      break;
-    }
+  // The command is resolved to an absolute path through the absolute PATH directories (the
+  // ATOM_RUBY_HOME bin directory first), with the scanned input excluded: a bare name handed to
+  // spawn would make the operating system search the working directory or an empty PATH entry.
+  // Nothing is spawned when the lookup finds no Ruby.
+  const resolvedRuby = resolveCommandPath(rubyCmd, {
+    excludeRoot: rubyExcludeRoot(argvs),
+    pathEnv: env.PATH
+  });
+  if (!resolvedRuby) {
+    console.warn(
+      `${RUBY_NOT_FOUND} Set the environment variable "ATOM_RUBY_HOME" to the install directory. Supported versions: ${RUBY_VERSIONS_NEEDED}`
+    );
+    return false;
   }
-  if (!rubyFound) {
+  if (!isSupportedRuby(resolvedRuby, env)) {
     console.warn(
       `Ruby is not installed! Set the environment variable "ATOM_RUBY_HOME" to the install directory. Supported versions: ${RUBY_VERSIONS_NEEDED}`
     );
     return false;
   }
+  rubyCmd = resolvedRuby;
   spawnSync(rubyCmd, rubyArgs, {
     encoding: "utf-8",
     cwd,
@@ -163,4 +235,6 @@ function main(argvs) {
   });
 }
 exitWithSupervisor();
-main(process.argv.slice(2));
+if (main(process.argv.slice(2)) === false) {
+  process.exitCode = 1;
+}

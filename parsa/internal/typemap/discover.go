@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 )
@@ -122,9 +123,14 @@ func containsString(list []string, s string) bool {
 // SourceFiles returns the sorted list of files astgen would process.
 func (d *Discovery) SourceFiles(src string) []string {
 	set := map[string]bool{}
-	d.walk(src, true, sourceFilePattern, set, nil)
+	rootReal, err := realPath(src)
+	if err != nil {
+		d.Diagnostics = append(d.Diagnostics, "cannot resolve directory "+src+": "+err.Error())
+		return nil
+	}
+	d.walk(src, rootReal, true, sourceFilePattern, set)
 	if d.includeNMBundles() {
-		d.walk(src, false, bundledNMPattern, set, nil)
+		d.walk(src, rootReal, false, bundledNMPattern, set)
 	}
 	var out []string
 	for f := range set {
@@ -136,23 +142,92 @@ func (d *Discovery) SourceFiles(src string) []string {
 	return out
 }
 
-// walk is getAllFiles. ancestors holds the real paths of the directories
-// above dir, so that a symlink back into one of them ends the descent (astgen
-// descends until the operating system reports ELOOP and lists the files many
-// times over).
-func (d *Discovery) walk(dir string, ignoreNM bool, re *regexp.Regexp, out map[string]bool, ancestors []string) {
-	real, err := filepath.EvalSymlinks(dir)
+// realPath is the absolute path of p with every link resolved.
+func realPath(p string) (string, error) {
+	r, err := filepath.EvalSymlinks(p)
 	if err != nil {
-		d.Diagnostics = append(d.Diagnostics, "cannot resolve directory "+dir+": "+err.Error())
-		return
+		return "", err
 	}
-	for _, a := range ancestors {
-		if a == real {
-			d.Diagnostics = append(d.Diagnostics, "symlink loop skipped: "+dir+" -> "+real)
-			return
+	return filepath.Abs(r)
+}
+
+// isPathInside reports whether child is root or lies below it, segment by segment. A root that
+// already ends in a separator ("/" or "C:\") gets no second one, and Windows paths compare
+// without regard to case.
+func isPathInside(child, root string) bool {
+	if child == "" || root == "" {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		child, root = strings.ToLower(child), strings.ToLower(root)
+	}
+	if child == root {
+		return true
+	}
+	prefix := root
+	if !strings.HasSuffix(root, string(filepath.Separator)) {
+		prefix += string(filepath.Separator)
+	}
+	return strings.HasPrefix(child, prefix)
+}
+
+// pathKey is the key of a real path in the set of walked directories.
+func pathKey(p string) string {
+	if runtime.GOOS == "windows" {
+		return strings.ToLower(p)
+	}
+	return p
+}
+
+// isIgnoredDirName is the directory rule of the walk: dot directories and node_modules when
+// ignoreNM is set, the ignore list, and any name the ignore pattern matches.
+func (d *Discovery) isIgnoredDirName(name string, ignoreNM bool) bool {
+	lower := strings.ToLower(name)
+	return (ignoreNM && strings.HasPrefix(name, ".")) || d.ignoreFile.MatchString(name) ||
+		containsString(d.ignoreDirs, lower) || (ignoreNM && lower == "node_modules")
+}
+
+// walkState is one walk over the input: the directories already walked, keyed by real path, and
+// the directories reached through links, waiting for the plain tree to be done.
+type walkState struct {
+	rootReal string
+	ignoreNM bool
+	re       *regexp.Regexp
+	out      map[string]bool
+	visited  map[string]bool
+	linked   []linkedDir
+}
+
+type linkedDir struct {
+	path, real, parentReal string
+}
+
+// walk is getAllFiles of @appthreat/atom-common, with the same rules so that both list the same
+// files under the same names. A link is followed only when it resolves under rootReal and no
+// directory segment of its target, relative to rootReal, is one the walk ignores. Each directory
+// is walked once, keyed by its real path: the plain tree first, entries in byte order of their
+// names (the order os.ReadDir returns), then the directories reached through links, in the order
+// the links were found. A directory reachable without a link is therefore always listed under
+// its plain path, and link cycles and repeated links to one directory add no work. Only regular
+// files are listed.
+func (d *Discovery) walk(src, rootReal string, ignoreNM bool, re *regexp.Regexp, out map[string]bool) {
+	st := &walkState{rootReal: rootReal, ignoreNM: ignoreNM, re: re, out: out, visited: map[string]bool{pathKey(rootReal): true}}
+	d.walkDir(src, rootReal, st)
+	// The queue grows while it is drained: a linked directory can hold links of its own.
+	for i := 0; i < len(st.linked); i++ {
+		l := st.linked[i]
+		if st.visited[pathKey(l.real)] {
+			if isPathInside(l.parentReal, l.real) {
+				d.Diagnostics = append(d.Diagnostics, "symlink loop skipped: "+l.path+" -> "+l.real)
+			}
+			continue
 		}
+		st.visited[pathKey(l.real)] = true
+		d.walkDir(l.path, l.real, st)
 	}
-	ancestors = append(append([]string(nil), ancestors...), real)
+}
+
+func (d *Discovery) walkDir(dir, dirReal string, st *walkState) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		d.Diagnostics = append(d.Diagnostics, "cannot read directory "+dir+": "+err.Error())
@@ -160,25 +235,100 @@ func (d *Discovery) walk(dir string, ignoreNM bool, re *regexp.Regexp, out map[s
 	}
 	for _, e := range entries {
 		name := e.Name()
-		if (ignoreNM && strings.HasPrefix(name, ".")) || d.ignoreFile.MatchString(name) {
+		if (st.ignoreNM && strings.HasPrefix(name, ".")) || d.ignoreFile.MatchString(name) {
 			continue
 		}
 		path := filepath.Join(dir, name)
-		info, err := os.Stat(path) // follows symlinks, as statSync does
+		info, err := os.Lstat(path)
 		if err != nil {
 			d.Diagnostics = append(d.Diagnostics, "cannot stat "+path+": "+err.Error())
 			continue
 		}
-		if info.IsDir() {
-			lower := strings.ToLower(name)
-			if (ignoreNM && strings.HasPrefix(name, ".")) || containsString(d.ignoreDirs, lower) || (ignoreNM && lower == "node_modules") {
+		// A symlink is judged by where it resolves as well as by its name. One that resolves
+		// nowhere is skipped, as is one that leaves the input or leads into an ignored directory.
+		linkReal := ""
+		if info.Mode()&os.ModeSymlink != 0 {
+			linkReal, err = realPath(path)
+			if err != nil {
+				d.Diagnostics = append(d.Diagnostics, "cannot resolve "+path+": "+err.Error())
 				continue
 			}
-			d.walk(path, ignoreNM, re, out, ancestors)
+			if !isPathInside(linkReal, st.rootReal) {
+				continue
+			}
+			info, err = os.Stat(linkReal) // the kind of the resolved target decides
+			if err != nil {
+				d.Diagnostics = append(d.Diagnostics, "cannot stat "+path+": "+err.Error())
+				continue
+			}
+			rel, err := filepath.Rel(st.rootReal, linkReal)
+			if err != nil {
+				continue
+			}
+			var segments []string
+			for _, s := range strings.Split(rel, string(filepath.Separator)) {
+				if s != "" && s != "." {
+					segments = append(segments, s)
+				}
+			}
+			if !info.IsDir() && len(segments) > 0 {
+				segments = segments[:len(segments)-1]
+			}
+			ignored := false
+			for _, s := range segments {
+				if d.isIgnoredDirName(s, st.ignoreNM) {
+					ignored = true
+					break
+				}
+			}
+			if ignored {
+				continue
+			}
+		}
+		if info.IsDir() {
+			if d.isIgnoredDirName(name, st.ignoreNM) {
+				continue
+			}
+			if linkReal != "" {
+				st.linked = append(st.linked, linkedDir{path: path, real: linkReal, parentReal: dirReal})
+				continue
+			}
+			// A plain directory carries the real path of its parent forward, so no extra lookup
+			// is needed.
+			childReal := filepath.Join(dirReal, name)
+			if st.visited[pathKey(childReal)] {
+				continue
+			}
+			st.visited[pathKey(childReal)] = true
+			d.walkDir(path, childReal, st)
 			continue
 		}
-		if re.MatchString(path) {
-			out[path] = true
+		if info.Mode().IsRegular() && st.re.MatchString(path) {
+			st.out[path] = true
 		}
 	}
+}
+
+// IsRealFileUnder reports whether file is a regular file whose real path lies under srcReal, the
+// real path of the source root. A configuration can list a file under the source root that is a
+// link to another tree; such a file is not the project's and is not part of the output.
+func IsRealFileUnder(file, srcReal string) bool {
+	if srcReal == "" {
+		return false
+	}
+	r, err := realPath(file)
+	if err != nil || !isPathInside(r, srcReal) {
+		return false
+	}
+	info, err := os.Stat(r)
+	return err == nil && info.Mode().IsRegular()
+}
+
+// RealRoot is the real path of src, or "" when it cannot be resolved.
+func RealRoot(src string) string {
+	r, err := realPath(src)
+	if err != nil {
+		return ""
+	}
+	return r
 }

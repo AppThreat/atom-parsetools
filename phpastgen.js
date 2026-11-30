@@ -2,7 +2,6 @@
 
 import {
   existsSync,
-  lstatSync,
   openSync,
   closeSync,
   readSync,
@@ -16,12 +15,26 @@ import {
   unlinkSync,
   realpathSync
 } from "node:fs";
-import { basename, dirname, extname, join, relative } from "node:path";
+import { basename, dirname, extname, join, relative, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { detectPhp } from "@appthreat/atom-common";
+import {
+  detectPhp,
+  isPathInside,
+  resolveCommandPath
+} from "@appthreat/atom-common";
 import { exitWithSupervisor } from "./supervise.js";
+
+// Windows searches the working directory of the process for a bare command name before PATH,
+// and here the working directory is the project being analysed. The variable makes the system
+// skip that directory for every child this run starts. Nothing has been spawned at this point.
+if (
+  process.platform === "win32" &&
+  !process.env.NoDefaultCurrentDirectoryInExePath
+) {
+  process.env.NoDefaultCurrentDirectoryInExePath = "1";
+}
 
 let url = import.meta.url;
 if (!url.startsWith("file://")) {
@@ -362,17 +375,59 @@ export function parseArgs(argv) {
   return opts;
 }
 
+/** Printed when the lookup finds no PHP interpreter to run. */
+export const PHP_NOT_FOUND =
+  "PHP was not found in the PATH directories outside the scanned project";
+
+/**
+ * The PHP interpreter to spawn, resolved to an absolute path through the absolute PATH
+ * directories, or null when there is none. The PHP_CMD override is honoured and goes through the
+ * same lookup: a bare name handed to spawn would make the operating system search the working
+ * directory (Windows) or an empty PATH entry (POSIX), and the working directory is the project
+ * being scanned. A command inside the excluded input, found through PATH or named by PHP_CMD, is
+ * never returned.
+ *
+ * @param {string} [excludeRoot] the input being scanned, excluded from the lookup
+ * @returns {string | null} the resolved command, or null when nothing may be run
+ */
+export function phpCommand(excludeRoot) {
+  return resolveCommandPath(process.env.PHP_CMD || "php", {
+    excludeRoot: excludeRoot || process.env.ATOM_CWD
+  });
+}
+
+/**
+ * The directory whose programs a run must not start: the input directory, or the directory of a
+ * single-file input, else ATOM_CWD when chen sets it.
+ *
+ * @param {string} [input] the -i/--input value
+ * @returns {string | undefined}
+ */
+export function phpExcludeRoot(input) {
+  if (input) {
+    try {
+      return statSync(input).isFile() ? dirname(input) : input;
+    } catch {
+      return input;
+    }
+  }
+  return process.env.ATOM_CWD || undefined;
+}
+
 /**
  * Detected PHP runtime version, or undefined when PHP is not on the PATH.
  *
  * @returns {string | undefined}
  */
 export function detectedPhpVersion() {
-  const result = spawnSync(
-    process.env.PHP_CMD || "php",
-    ["-r", "echo PHP_VERSION;"],
-    { encoding: "utf-8", timeout: spawnTimeout() }
-  );
+  const command = phpCommand();
+  if (!command) {
+    return undefined;
+  }
+  const result = spawnSync(command, ["-r", "echo PHP_VERSION;"], {
+    encoding: "utf-8",
+    timeout: spawnTimeout()
+  });
   if (result.status === 0 && result.stdout) {
     return result.stdout.trim();
   }
@@ -522,7 +577,9 @@ export function isRecognizedPhp(filePath) {
  * For a single-file input the exclusion regex is matched against the file's basename, so a
  * parent-directory name can never silently drop the file. For a directory input the tree is
  * walked, `VENDOR_DIRS` subtrees are skipped wholesale, symlinked directories are not followed,
- * and the exclusion regex is matched against each entry's path relative to the input.
+ * and the exclusion regex is matched against each entry's path relative to the input. A link is
+ * kept only when its real path stays under the real path of the input, so a link into another
+ * tree cannot slip files into the run, and a dangling link is skipped without failing.
  *
  * @param {string} inputPath file or directory to scan
  * @param {RegExp} excludeRegex regex matched against the path relative to the input
@@ -534,10 +591,11 @@ export function discoverFiles(
   excludeRegex,
   skippedDirs = VENDOR_DIRS
 ) {
-  // Use lstat so a symlinked file/dir is classified by the link itself, not its target.
+  // The input itself may be a link (a symlinked checkout or file), so it is classified by its
+  // target; entries below it are classified by the link itself.
   let rootStat;
   try {
-    rootStat = lstatSync(inputPath);
+    rootStat = statSync(inputPath);
   } catch {
     return { included: [], excludedCount: 0, skippedNonPhpCount: 0 };
   }
@@ -554,8 +612,8 @@ export function discoverFiles(
     return { included: [], excludedCount: 0, skippedNonPhpCount: 1 };
   }
 
-  // Anything that is neither a regular file nor a directory (e.g. a symlink to a file, socket) is
-  // treated by walking only when it is a directory; otherwise nothing to discover.
+  // Anything that is neither a regular file nor a directory (a socket, a device) holds nothing to
+  // discover.
   if (!rootStat.isDirectory()) {
     return { included: [], excludedCount: 0, skippedNonPhpCount: 0 };
   }
@@ -563,6 +621,15 @@ export function discoverFiles(
   const included = [];
   let excludedCount = 0;
   let skippedNonPhpCount = 0;
+
+  // The real path of the input decides which links belong to the tree; computed once, since every
+  // entry is judged against it.
+  let rootRealPath;
+  try {
+    rootRealPath = realpathSync.native(inputPath);
+  } catch {
+    return { included: [], excludedCount: 0, skippedNonPhpCount: 0 };
+  }
 
   // Iterative walk to avoid deep recursion on large trees; do not follow symlinked directories.
   const stack = [inputPath];
@@ -580,6 +647,25 @@ export function discoverFiles(
       // Determine the entry kind without following symlinks. Dirent flags from withFileTypes do
       // not dereference symlinks, which is exactly what we want.
       if (entry.isSymbolicLink()) {
+        // A link counts only when it resolves back into the input; one that points at another
+        // tree, or at nothing, is skipped. Resolution failure covers the dangling case and must
+        // not throw.
+        let linkRealPath;
+        try {
+          linkRealPath = realpathSync.native(fullPath);
+        } catch {
+          continue;
+        }
+        if (!isPathInside(linkRealPath, rootRealPath)) {
+          continue;
+        }
+        // A link into a skipped subtree (vendor -> ...) is skipped too.
+        const targetDirs = relative(rootRealPath, linkRealPath)
+          .split(sep)
+          .slice(0, -1);
+        if (targetDirs.some((name) => skippedDirs.has(name))) {
+          continue;
+        }
         // Never follow symlinked directories; classify a symlink by its own target only if it
         // resolves to a regular file, matching the "do not follow symlinked dirs" rule.
         let targetStat;
@@ -1300,6 +1386,15 @@ export function spawnCapture(command, args, options = {}) {
   const maxBuffer = options.maxBuffer ?? MAX_PARSER_OUTPUT_BYTES;
 
   return new Promise((resolve) => {
+    if (!command) {
+      resolve({
+        status: null,
+        stdout: "",
+        stderr: "",
+        error: new Error(PHP_NOT_FOUND)
+      });
+      return;
+    }
     let child;
     try {
       child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
@@ -1454,7 +1549,7 @@ export async function parseOneFile(file, opts = {}) {
     }
     args.push(staged.tempFile);
     const out = await spawnCapture(
-      process.env.PHP_CMD || "php",
+      phpCommand(phpExcludeRoot(opts.input)),
       [resolvePhpParseBin(), ...args],
       {
         timeout: spawnTimeout(),
@@ -1694,7 +1789,7 @@ export async function parseChunk(files, opts = {}) {
     const manifest = join(chunkDir, "manifest.json");
     writeFileSync(manifest, JSON.stringify(pairs), "utf-8");
     const out = await spawnCapture(
-      process.env.PHP_CMD || "php",
+      phpCommand(phpExcludeRoot(opts.input)),
       [PHP_BATCH_DRIVER, autoload, manifest, opts.targetVersion ?? ""],
       { timeout: spawnTimeout(), maxBuffer: MAX_PARSER_OUTPUT_BYTES }
     );
@@ -2012,7 +2107,12 @@ export function runLegacyPassthrough(argv) {
   // Using splice(0, 1, bin) would drop the first forwarded flag (e.g. --with-recovery); prepend
   // instead so every flag chen forwards is preserved.
   const forwarded = [resolvePhpParseBin(), ...argv];
-  spawnSync(process.env.PHP_CMD || "php", forwarded, {
+  const command = phpCommand(phpExcludeRoot());
+  if (!command) {
+    console.error(PHP_NOT_FOUND);
+    return 1;
+  }
+  spawnSync(command, forwarded, {
     encoding: "utf-8",
     cwd,
     stdio: "inherit",
@@ -2057,7 +2157,12 @@ export async function main(argv) {
     return 0;
   }
 
-  if (!detectPhp()) {
+  const excludeRoot = phpExcludeRoot(opts.input);
+  if (!phpCommand(excludeRoot)) {
+    console.warn(PHP_NOT_FOUND);
+    return false;
+  }
+  if (!detectPhp({ excludeRoot })) {
     console.warn("PHP is not installed!");
     return false;
   }
