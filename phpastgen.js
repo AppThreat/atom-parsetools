@@ -2,7 +2,6 @@
 
 import {
   existsSync,
-  lstatSync,
   openSync,
   closeSync,
   readSync,

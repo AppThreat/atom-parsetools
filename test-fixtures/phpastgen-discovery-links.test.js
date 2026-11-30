@@ -65,10 +65,7 @@ test("a link to a file inside the input is collected", { skip: isWin }, () => {
   write(input, "src/lib.php");
   symlinkSync(join(input, "src", "lib.php"), join(input, "alias.php"));
   const { included } = discoverFiles(input, /^__never__/);
-  assert.ok(
-    included.includes(keep),
-    "the real file is included"
-  );
+  assert.ok(included.includes(keep), "the real file is included");
   assert.equal(
     included.filter((f) => f.endsWith("alias.php")).length,
     1,
@@ -129,33 +126,45 @@ test("normal discovery is unchanged on a tree without links", () => {
   assert.equal(skippedNonPhpCount, 1);
 });
 
-test("an input given as a link to a directory is walked", { skip: isWin }, () => {
-  const root = makeTempRoot();
-  const real = join(root, "real");
-  write(real, "app.php");
-  write(real, "lib/inner.php");
-  symlinkSync(real, join(root, "root-link"));
-  const { included } = discoverFiles(join(root, "root-link"), /^$/);
-  assert.deepEqual(sorted(included), [
-    join(root, "root-link", "app.php"),
-    join(root, "root-link", "lib", "inner.php")
-  ]);
-});
+test(
+  "an input given as a link to a directory is walked",
+  { skip: isWin },
+  () => {
+    const root = makeTempRoot();
+    const real = join(root, "real");
+    write(real, "app.php");
+    write(real, "lib/inner.php");
+    symlinkSync(real, join(root, "root-link"));
+    const { included } = discoverFiles(join(root, "root-link"), /^$/);
+    assert.deepEqual(sorted(included), [
+      join(root, "root-link", "app.php"),
+      join(root, "root-link", "lib", "inner.php")
+    ]);
+  }
+);
 
-test("an input given as a link to a single file is parsed", { skip: isWin }, () => {
-  const root = makeTempRoot();
-  const real = write(root, "real/app.php");
-  symlinkSync(real, join(root, "app-link.php"));
-  const { included } = discoverFiles(join(root, "app-link.php"), /^$/);
-  assert.deepEqual(included, [join(root, "app-link.php")]);
-});
+test(
+  "an input given as a link to a single file is parsed",
+  { skip: isWin },
+  () => {
+    const root = makeTempRoot();
+    const real = write(root, "real/app.php");
+    symlinkSync(real, join(root, "app-link.php"));
+    const { included } = discoverFiles(join(root, "app-link.php"), /^$/);
+    assert.deepEqual(included, [join(root, "app-link.php")]);
+  }
+);
 
-test("a file link into a skipped vendor tree is not collected", { skip: isWin }, () => {
-  const root = makeTempRoot();
-  const input = join(root, "input");
-  const keep = write(input, "app.php");
-  write(input, "vendor/pkg/lib.php");
-  symlinkSync(join("vendor", "pkg", "lib.php"), join(input, "lib.php"));
-  const { included } = discoverFiles(input, /^$/);
-  assert.deepEqual(included, [keep]);
-});
+test(
+  "a file link into a skipped vendor tree is not collected",
+  { skip: isWin },
+  () => {
+    const root = makeTempRoot();
+    const input = join(root, "input");
+    const keep = write(input, "app.php");
+    write(input, "vendor/pkg/lib.php");
+    symlinkSync(join("vendor", "pkg", "lib.php"), join(input, "lib.php"));
+    const { included } = discoverFiles(input, /^$/);
+    assert.deepEqual(included, [keep]);
+  }
+);

@@ -140,9 +140,19 @@ if (process.platform !== "win32") {
       cwd: input,
       env: { PATH: join(input, "bin"), RUBY_CMD: "", ATOM_RUBY_HOME: "" }
     });
-    assert.notEqual(run.status, 0, "a run without a usable Ruby exits non-zero");
-    assert.match(run.stdout + run.stderr, /Ruby was not found in the PATH directories outside the scanned project/);
-    assert.ok(!existsSync(`${planted}.ran`), "the Ruby inside the input was not started");
+    assert.notEqual(
+      run.status,
+      0,
+      "a run without a usable Ruby exits non-zero"
+    );
+    assert.match(
+      run.stdout + run.stderr,
+      /Ruby was not found in the PATH directories outside the scanned project/
+    );
+    assert.ok(
+      !existsSync(`${planted}.ran`),
+      "the Ruby inside the input was not started"
+    );
   } finally {
     rmSync(input, { recursive: true, force: true });
   }
@@ -166,7 +176,10 @@ assert.deepEqual(
 const backend = /Parser backend: (\S+)/.exec(parserInfo.stdout)?.[1];
 const parserGem = /Parser gem: (\S+)/.exec(parserInfo.stdout)?.[1];
 const prismGem = /Prism gem: (\S+)/.exec(parserInfo.stdout)?.[1];
-assert.match(backend ?? "", /^(Prism::Translation::Parser\d+|Parser::Ruby\d+)$/);
+assert.match(
+  backend ?? "",
+  /^(Prism::Translation::Parser\d+|Parser::Ruby\d+)$/
+);
 assert.notEqual(parserGem, "unavailable", "the vendored parser gem must load");
 assert.notEqual(prismGem, "unavailable", "the runtime's prism gem must load");
 
@@ -178,7 +191,10 @@ assert.notEqual(prismGem, "unavailable", "the runtime's prism gem must load");
 const vendoredParser = filesUnder(bundleRoot)
   .map((file) => /specifications\/parser-(.+)\.gemspec$/.exec(file)?.[1])
   .find(Boolean);
-assert.ok(vendoredParser, "no parser gemspec is vendored; RubyGems cannot activate the gem");
+assert.ok(
+  vendoredParser,
+  "no parser gemspec is vendored; RubyGems cannot activate the gem"
+);
 assert.equal(
   parserGem,
   vendoredParser,
@@ -255,7 +271,9 @@ try {
     "Sorbet strictness and frozen_string_literal should be reported as data"
   );
   const defs = nodesOfType(typed, "def");
-  const withSig = defs.filter((node) => node.has_sig === true).map((n) => n.name);
+  const withSig = defs
+    .filter((node) => node.has_sig === true)
+    .map((n) => n.name);
   assert.deepEqual(
     withSig,
     ["greet", "maybe_count", "log_it"],

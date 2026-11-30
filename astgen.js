@@ -615,7 +615,9 @@ const getAllSrcJSAndTSFiles = (src) => {
   return Promise.all([allFilesPromise, bundledFilesPromise]).then(
     ([allFiles, bundledFiles]) =>
       [...new Set([...allFiles, ...bundledFiles])]
-        .filter((file) => !isExcludedTestFile(file) && !isExcludedMinifiedFile(file))
+        .filter(
+          (file) => !isExcludedTestFile(file) && !isExcludedMinifiedFile(file)
+        )
         .sort()
   );
 };
@@ -683,7 +685,11 @@ const toSvelteAst = (file) => {
  */
 const toEmberAst = (file, projectType) => {
   const lowered = lowerEmberFile(file, readFileSync(file, "utf-8"));
-  const ast = codeToJsAst(file.replace(/\.(hbs|gjs)$/, ".jsx").replace(/\.gts$/, ".tsx"), lowered, projectType);
+  const ast = codeToJsAst(
+    file.replace(/\.(hbs|gjs)$/, ".jsx").replace(/\.gts$/, ".tsx"),
+    lowered,
+    projectType
+  );
   if (ast) ast.loweredSource = lowered;
   return ast;
 };
@@ -707,9 +713,14 @@ const toHtmlAst = (file) => {
  */
 const toAstroAst = (file) => {
   const code = readFileSync(file, "utf-8");
-  const options = makeBabelOptions(babelParserOptions, file.replace(/\.astro$/, ".tsx"), [], {
-    enableJsxSyntax: true
-  });
+  const options = makeBabelOptions(
+    babelParserOptions,
+    file.replace(/\.astro$/, ".tsx"),
+    [],
+    {
+      enableJsxSyntax: true
+    }
+  );
   try {
     return parseAstroFile(file, code, options);
   } catch (err) {
@@ -807,7 +818,8 @@ const vueBindRegex = /(:\[)([\s\S]*?)(\])/gi;
 const vuePropRegex = /\s([.:@#])([\w.:-]*?=)/gi;
 // A directive with an argument and modifiers: `v-on:click.stop=`, `v-model.trim=`. JSX allows one
 // `:` in a name (`v-on:click`), never a `.`.
-const vueDirectiveModifierRegex = /(\sv-[\w-]+)((?::[\w-]+)?(?:[.:][\w-]+)+)(=)/gi;
+const vueDirectiveModifierRegex =
+  /(\sv-[\w-]+)((?::[\w-]+)?(?:[.:][\w-]+)+)(=)/gi;
 // `vueOpenImgTag` closed `<img ... >` by replacing the space before `>` with
 // `/`. Its `[\s\S]+?` could run away across lines: anchored at an `<img>` whose
 // own `>` has no preceding space, it matched up to a later tag's ` >` and
@@ -997,7 +1009,8 @@ const vueGeometryPreserved = (original, candidate) => {
   return true;
 };
 
-const isVueTagWhitespace = (c) => c === " " || c === "\t" || c === "\n" || c === "\r" || c === "\f";
+const isVueTagWhitespace = (c) =>
+  c === " " || c === "\t" || c === "\n" || c === "\r" || c === "\f";
 
 // A JSX attribute name: an identifier that may contain `-`, optionally
 // namespaced once with `:`.
@@ -1235,7 +1248,10 @@ const maskVueTemplateTags = (code, skipRanges) => {
     // the attribute list ends before a self-closing `/`, which is not part
     // of the last attribute's name
     let attributesEnd = tagEnd;
-    while (attributesEnd > nameEnd && isVueTagWhitespace(code[attributesEnd - 1])) {
+    while (
+      attributesEnd > nameEnd &&
+      isVueTagWhitespace(code[attributesEnd - 1])
+    ) {
       attributesEnd--;
     }
     if (code[attributesEnd - 1] === "/") {
@@ -1372,7 +1388,12 @@ const cleanVueCodeForParsing = (code, { includeScripts = true } = {}) => {
       })
       .replace(vueDirectiveModifierRegex, (match, grA, grB, grC) => {
         const argument = grB.startsWith(":") ? grB.slice(0, 1) : "";
-        return grA + argument + grB.slice(argument.length).replace(/[.:]/g, "-") + grC;
+        return (
+          grA +
+          argument +
+          grB.slice(argument.length).replace(/[.:]/g, "-") +
+          grC
+        );
       }),
     scriptRanges
   );
@@ -2331,10 +2352,7 @@ function createTsc(srcFiles, src, typeProject) {
 
     const safeTypeWithContextToString = (node, context) => {
       try {
-        return normalizeTypeString(
-          typeToBoundedString(node, context),
-          context
-        );
+        return normalizeTypeString(typeToBoundedString(node, context), context);
       } catch (err) {
         return "any";
       }
@@ -3113,13 +3131,20 @@ const findTypeProjects = (projectFiles, src) => {
     }
     const dir = dirname(path);
     if (dir === rootConfigDir || isUnderRoot(dir, srcRoot)) {
-      configsByDir.set(dir, [...(configsByDir.get(dir) ?? []), { path, config }]);
+      configsByDir.set(dir, [
+        ...(configsByDir.get(dir) ?? []),
+        { path, config }
+      ]);
     }
-    for (const ref of Array.isArray(config.references) ? config.references : []) {
+    for (const ref of Array.isArray(config.references)
+      ? config.references
+      : []) {
       if (typeof ref?.path === "string" && ref.path.trim() !== "") {
         // a reference names a configuration file, or a directory whose
         // tsconfig.json it means
-        consider(tsc.resolveProjectReferencePath({ path: resolve(dir, ref.path) }));
+        consider(
+          tsc.resolveProjectReferencePath({ path: resolve(dir, ref.path) })
+        );
       }
     }
   };
@@ -3281,8 +3306,14 @@ const positiveMsFromEnv = (name, fallback) => {
   const v = Number.parseInt(process.env[name] ?? "", 10);
   return Number.isFinite(v) && v > 0 ? v : fallback;
 };
-const TYPE_FILE_BUDGET_MS = positiveMsFromEnv("ASTGEN_TYPE_FILE_TIMEOUT_MS", 60000);
-const TYPE_PROGRAM_BUDGET_MS = positiveMsFromEnv("ASTGEN_TYPE_PROGRAM_TIMEOUT_MS", 300000);
+const TYPE_FILE_BUDGET_MS = positiveMsFromEnv(
+  "ASTGEN_TYPE_FILE_TIMEOUT_MS",
+  60000
+);
+const TYPE_PROGRAM_BUDGET_MS = positiveMsFromEnv(
+  "ASTGEN_TYPE_PROGRAM_TIMEOUT_MS",
+  300000
+);
 const TYPE_BUDGET_POLL_MS = 100;
 
 /**
@@ -3295,12 +3326,23 @@ const TYPE_BUDGET_POLL_MS = 100;
  * back as before. `program`, when the run has nested projects, names the project whose program the
  * worker builds, and its budget records carry that project's label.
  */
-const runSupervisedTypeWorker = async (files, projectFiles, options, index = 0, program) => {
+const runSupervisedTypeWorker = async (
+  files,
+  projectFiles,
+  options,
+  index = 0,
+  program
+) => {
   const workerEntry = fileURLToPath(import.meta.url);
   const project = program?.label ? { project: program.label } : {};
   const record = (fields) => {
     try {
-      writeManifestRecord(options.output, { kind: "type_budget", engine: "ts6", ...project, ...fields });
+      writeManifestRecord(options.output, {
+        kind: "type_budget",
+        engine: "ts6",
+        ...project,
+        ...fields
+      });
     } catch (err) {
       console.error("astgen: cannot write the manifest:", err?.message);
     }
@@ -3328,11 +3370,22 @@ const runSupervisedTypeWorker = async (files, projectFiles, options, index = 0, 
         if (settled || stopping) return;
         stopping = value;
         clearInterval(timer);
-        worker.terminate().catch(() => {}).finally(() => settle(value));
+        worker
+          .terminate()
+          .catch(() => {})
+          .finally(() => settle(value));
       };
       try {
         worker = new Worker(workerEntry, {
-          workerData: { kind: "astgen-typegen", shard: remaining, projectFiles, options, index, announce: true, program }
+          workerData: {
+            kind: "astgen-typegen",
+            shard: remaining,
+            projectFiles,
+            options,
+            index,
+            announce: true,
+            program
+          }
         });
       } catch (err) {
         console.error("Unable to start astgen type worker:", err?.message);
@@ -3352,13 +3405,25 @@ const runSupervisedTypeWorker = async (files, projectFiles, options, index = 0, 
         console.error("astgen type worker failed:", err?.message || err);
         settle({ status: "failed" });
       });
-      worker.on("exit", (code) => settle(stopping ?? { status: code === 0 ? "done" : "failed" }));
+      worker.on("exit", (code) =>
+        settle(stopping ?? { status: code === 0 ? "done" : "failed" })
+      );
       timer = setInterval(() => {
         const now = Date.now();
-        if (current === undefined && now - phaseStart > TYPE_PROGRAM_BUDGET_MS) {
+        if (
+          current === undefined &&
+          now - phaseStart > TYPE_PROGRAM_BUDGET_MS
+        ) {
           stop({ status: "program-timeout", ms: now - phaseStart });
-        } else if (current !== undefined && now - currentStart > TYPE_FILE_BUDGET_MS) {
-          stop({ status: "file-timeout", file: current, ms: now - currentStart });
+        } else if (
+          current !== undefined &&
+          now - currentStart > TYPE_FILE_BUDGET_MS
+        ) {
+          stop({
+            status: "file-timeout",
+            file: current,
+            ms: now - currentStart
+          });
         }
       }, TYPE_BUDGET_POLL_MS);
     });
@@ -3373,16 +3438,28 @@ const runSupervisedTypeWorker = async (files, projectFiles, options, index = 0, 
       console.error(
         `astgen: the TypeScript 6 program${of} was not built within ${TYPE_PROGRAM_BUDGET_MS} ms (ASTGEN_TYPE_PROGRAM_TIMEOUT_MS); writing ASTs without types.`
       );
-      record({ reason: "program-wall-time", limit_ms: TYPE_PROGRAM_BUDGET_MS, files: remaining.length });
+      record({
+        reason: "program-wall-time",
+        limit_ms: TYPE_PROGRAM_BUDGET_MS,
+        files: remaining.length
+      });
       // types stay on for the run's records (file_error); only the type collection is skipped
-      await processFilesInline(remaining, { ...options, typesGivenUp: true }, undefined);
+      await processFilesInline(
+        remaining,
+        { ...options, typesGivenUp: true },
+        undefined
+      );
       return true;
     }
     // file-timeout: the file's AST is written before its types are collected
     console.error(
       `astgen: typing ${outcome.file} took longer than ${TYPE_FILE_BUDGET_MS} ms (ASTGEN_TYPE_FILE_TIMEOUT_MS); it has no types.`
     );
-    record({ reason: "file-wall-time", file: outcome.file, limit_ms: TYPE_FILE_BUDGET_MS });
+    record({
+      reason: "file-wall-time",
+      file: outcome.file,
+      limit_ms: TYPE_FILE_BUDGET_MS
+    });
     remaining = remaining.slice(remaining.indexOf(outcome.file) + 1);
   }
   return true;
@@ -3471,7 +3548,10 @@ let nativeTypesWritten = false;
  */
 const runNativeTypePhase = async (options) => {
   const warnOnce = (message) => console.error(`astgen: ${message}`);
-  const { engine: requested, requestedBy } = requestedEngine(process.env, warnOnce);
+  const { engine: requested, requestedBy } = requestedEngine(
+    process.env,
+    warnOnce
+  );
   const writeRecord = (engine, fallbackReason, extra = {}) => {
     try {
       writeManifestRecord(
@@ -3511,11 +3591,15 @@ const runNativeTypePhase = async (options) => {
       onFile: (rel, dest) => console.log("Converted types for", rel, "to", dest)
     });
   }
-  writeRecord(outcome.ok ? "native" : "ts6", outcome.ok ? undefined : outcome.reason, {
-    bin: found.path,
-    report: outcome.report,
-    files: outcome.files
-  });
+  writeRecord(
+    outcome.ok ? "native" : "ts6",
+    outcome.ok ? undefined : outcome.reason,
+    {
+      bin: found.path,
+      report: outcome.report,
+      files: outcome.files
+    }
+  );
   if (!outcome.ok) {
     warnOnce(
       requestedBy === "env"
@@ -3528,7 +3612,9 @@ const runNativeTypePhase = async (options) => {
     console.error(`astgen: native types: warning: ${w}`);
   }
   for (const d of outcome.report?.diagnostics ?? []) {
-    console.error(`astgen: native types: ${d.file}: ${d.reason}${d.detail ? ` (${d.detail})` : ""}`);
+    console.error(
+      `astgen: native types: ${d.file}: ${d.reason}${d.detail ? ` (${d.detail})` : ""}`
+    );
   }
   nativeTypesWritten = true;
   return true;
@@ -3556,9 +3642,10 @@ const discoverInput = async (discover, src) => {
  * Generate AST for JavaScript or TypeScript
  */
 const createJSAst = async (options) => {
-  const discovered = await discoverInput(() =>
-    getAllSrcJSAndTSFiles(options.src)
-  , options.src);
+  const discovered = await discoverInput(
+    () => getAllSrcJSAndTSFiles(options.src),
+    options.src
+  );
   try {
     let srcFiles = [...discovered].sort();
 
@@ -3618,11 +3705,25 @@ const createJSAst = async (options) => {
 
       // one worker over every file, in order, builds the same program the inline path would, so
       // the output is the same; the worker is there so that the budgets can stop it
-      if (await runSupervisedTypeWorker(files, groupProjectFiles, options, 0, program)) {
+      if (
+        await runSupervisedTypeWorker(
+          files,
+          groupProjectFiles,
+          options,
+          0,
+          program
+        )
+      ) {
         continue;
       }
-      console.error("Falling back to inline type generation, without its budgets, after a worker failure.");
-      const ts = createTsc(groupProjectFiles, program?.src ?? options.src, program);
+      console.error(
+        "Falling back to inline type generation, without its budgets, after a worker failure."
+      );
+      const ts = createTsc(
+        groupProjectFiles,
+        program?.src ?? options.src,
+        program
+      );
       await processFilesInline(files, options, ts);
     }
   } catch (err) {
@@ -3640,7 +3741,10 @@ const MB = 1024 * 1024;
 // the parse and the write run in a child process with a heap of their own.
 const needsLargeAstHeap = (bytes) => {
   const { heap_size_limit, used_heap_size } = getHeapStatistics();
-  return bytes * AST_HEAP_BYTES_PER_SOURCE_BYTE > 0.6 * (heap_size_limit - used_heap_size);
+  return (
+    bytes * AST_HEAP_BYTES_PER_SOURCE_BYTE >
+    0.6 * (heap_size_limit - used_heap_size)
+  );
 };
 
 // The heap for that child: half again the estimate plus room for the parser, never less than
@@ -3651,7 +3755,8 @@ const largeAstHeapMb = (bytes) => {
   if (fromEnv > 0) {
     return fromEnv;
   }
-  const wanted = Math.ceil((bytes * AST_HEAP_BYTES_PER_SOURCE_BYTE * 1.5) / MB) + 512;
+  const wanted =
+    Math.ceil((bytes * AST_HEAP_BYTES_PER_SOURCE_BYTE * 1.5) / MB) + 512;
   const current = Math.ceil(getHeapStatistics().heap_size_limit / MB);
   const ceiling = Math.floor((totalmem() * 0.75) / MB);
   return Math.max(current, Math.min(wanted, ceiling));
@@ -3669,7 +3774,12 @@ const writeAstInLargeHeap = (file, bytes, options) => {
     [
       `--max-old-space-size=${heapMb}`,
       join(dirname(fileURLToPath(import.meta.url)), "lib", "largeFileAst.js"),
-      JSON.stringify({ file, type: options.type, src: options.src, output: options.output })
+      JSON.stringify({
+        file,
+        type: options.type,
+        src: options.src,
+        output: options.output
+      })
     ],
     {
       encoding: "utf8",
@@ -3894,10 +4004,21 @@ async function main(argvs) {
  * resolution is identical to the single-threaded path. `program`, when set,
  * names the project the program is built for (see partitionTypeGroups).
  */
-const runTypeGenWorker = async ({ shard, projectFiles, options, announce, program }) => {
+const runTypeGenWorker = async ({
+  shard,
+  projectFiles,
+  options,
+  announce,
+  program
+}) => {
   try {
     const ts = createTsc(projectFiles, program?.src ?? options.src, program);
-    await processFilesInline(shard, options, ts, announce ? (file) => parentPort?.postMessage({ file }) : undefined);
+    await processFilesInline(
+      shard,
+      options,
+      ts,
+      announce ? (file) => parentPort?.postMessage({ file }) : undefined
+    );
     parentPort?.postMessage({ done: true });
   } catch (err) {
     console.error(err);
