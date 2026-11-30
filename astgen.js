@@ -42,6 +42,16 @@ import { parseAstroFile, parseAstroFrontmatterOnly } from "./astroAst.js";
 import { parseHtmlFile } from "./htmlAst.js";
 import { lowerEmberFile } from "./emberAst.js";
 
+// Windows searches the working directory of the process for a bare command name before PATH,
+// and here the working directory is the project being analysed. The variable makes the system
+// skip that directory for every child this run starts. Nothing has been spawned at this point.
+if (
+  process.platform === "win32" &&
+  !process.env.NoDefaultCurrentDirectoryInExePath
+) {
+  process.env.NoDefaultCurrentDirectoryInExePath = "1";
+}
+
 // Printed by `astgen --version`. Downstream frontends (e.g. chen's jssrc2cpg)
 // fold this into their parse-cache fingerprint, so it MUST be bumped whenever
 // the emitted AST/type shape changes — otherwise stale cached parses from an

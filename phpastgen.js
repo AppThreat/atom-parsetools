@@ -23,6 +23,16 @@ import { fileURLToPath } from "node:url";
 import { detectPhp, resolveCommandPath } from "@appthreat/atom-common";
 import { exitWithSupervisor } from "./supervise.js";
 
+// Windows searches the working directory of the process for a bare command name before PATH,
+// and here the working directory is the project being analysed. The variable makes the system
+// skip that directory for every child this run starts. Nothing has been spawned at this point.
+if (
+  process.platform === "win32" &&
+  !process.env.NoDefaultCurrentDirectoryInExePath
+) {
+  process.env.NoDefaultCurrentDirectoryInExePath = "1";
+}
+
 let url = import.meta.url;
 if (!url.startsWith("file://")) {
   url = new URL(`file://${import.meta.url}`).toString();

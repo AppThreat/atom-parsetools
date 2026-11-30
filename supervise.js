@@ -2,6 +2,18 @@ import { Worker } from "node:worker_threads";
 import { isAbsolute } from "node:path";
 import { statSync } from "node:fs";
 
+// Windows searches the working directory of the process for a bare command name before PATH,
+// and the tools of this package run with the project under analysis as the working directory.
+// The variable makes the system skip that directory for every child a run starts. Defence in
+// depth: the entry scripts set it too, and the commands they spawn are resolved to absolute
+// paths regardless.
+if (
+  process.platform === "win32" &&
+  !process.env.NoDefaultCurrentDirectoryInExePath
+) {
+  process.env.NoDefaultCurrentDirectoryInExePath = "1";
+}
+
 /**
  * [pid, parent pid] pairs from the output of `ps -A -o pid=,ppid=`.
  *

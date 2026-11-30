@@ -16,6 +16,16 @@ import { parseProjectConfig } from "./lib/scalasem/config.js";
 import { buildReport, reportCaps, writeReport } from "./lib/scalasem/schema.js";
 import { deriveContext, deriveEvidence } from "./lib/scalasem/derive/index.js";
 
+// Windows searches the working directory of the process for a bare command name before PATH,
+// and here the working directory is the project being analysed. The variable makes the system
+// skip that directory for every child this run starts. Nothing has been spawned at this point.
+if (
+  process.platform === "win32" &&
+  !process.env.NoDefaultCurrentDirectoryInExePath
+) {
+  process.env.NoDefaultCurrentDirectoryInExePath = "1";
+}
+
 function parseArgs(argv) {
   const positional = [];
   const opts = {
