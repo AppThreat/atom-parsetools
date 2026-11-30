@@ -3,7 +3,7 @@ GIT
   revision: f1ab9690dc5aac42cc607b54c820c7953fd3e044
   ref: f1ab9690dc5aac42cc607b54c820c7953fd3e044
   specs:
-    ruby_ast_gen (2.0.1)
+    ruby_ast_gen (2.1.0)
 
 GEM
   remote: https://rubygems.org/

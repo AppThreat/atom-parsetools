@@ -11,7 +11,7 @@ Ruby 3.4.x or 4.0.x on the PATH (or ATOM_RUBY_HOME pointing at an install)
 atom-parsetools installed
 ```
 
-Nothing else: the ruby_ast_gen gem (2.0.1) and its pure-Ruby dependencies ship inside the package under `plugins/rubyastgen`, exposed to the interpreter through `GEM_PATH`. No `gem install`, no bundler. Confirm the machine is ready:
+Nothing else: the ruby_ast_gen gem (2.1.0) and its pure-Ruby dependencies ship inside the package under `plugins/rubyastgen`, exposed to the interpreter through `GEM_PATH`. No `gem install`, no bundler. Confirm the machine is ready:
 
 ```shell
 rbastgen --parser-info

@@ -15,7 +15,7 @@ Helper programs such as php, ruby and the bundled tools are started from an abso
 found in the absolute `PATH` entries. Empty and relative entries are ignored, and on Windows the
 working directory is never searched, so a program planted in a scanned project is not run.
 
-The release depends on @appthreat/atom-common 1.2.0 and bundles ruby_ast_gen at `f1ab969`, which
+The release depends on @appthreat/atom-common 1.2.0 and bundles ruby_ast_gen 2.1.0 (`f1ab969`), which
 carry the same changes. The Ruby CI jobs run on ubuntu-24.04.
 
 ## 2.0.0
