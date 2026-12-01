@@ -23,7 +23,7 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { nativePackageName } from "../../lib/typemap/native.mjs";
+import { nativePackageName } from "../../lib/typemap/native-package.mjs";
 
 // npm's os/cpu names, and the Go target build-release.sh writes for each.
 export const TARGETS = [
