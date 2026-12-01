@@ -1,0 +1,27 @@
+parsa/scripts/npm-packages.test.js
+  s_05adfe6e994e55::t_6b5bd346a6de4d 11-26
+lib/typemap/native.mjs
+  s_05adfe6e994e55::t_aa5c6059fe07c4 17,45,64,68,73,94,101,108,120,145,176,194,202,213,231,255,284,291
+  s_05adfe6e994e55::t_6b5bd346a6de4d 24-27
+lib/typemap/native-package.mjs
+  s_05adfe6e994e55::t_6b5bd346a6de4d 1-8,10
+  s_05adfe6e994e55::t_aa5c6059fe07c4 9
+parsa/scripts/npm-packages.mjs
+  s_05adfe6e994e55::t_6b5bd346a6de4d 26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e82dccb897717118f1966da77484bd159b81236f",
+  "prompts": {},
+  "sessions": {
+    "s_05adfe6e994e55": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cede5428-4573-4fb7-bae6-6735f3353900",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prabhu Subramanian <prabhu@appthreat.com>"
+    }
+  }
+}
