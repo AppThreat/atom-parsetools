@@ -8,6 +8,22 @@ import { test } from "node:test";
 import { packagedNativeBinary } from "../../lib/typemap/native.mjs";
 import { PACKAGE_NAMES, SBOM_NAME, TARGETS, published, stage, writeOptionalDeps } from "./npm-packages.mjs";
 
+test("npm-packages.mjs imports only Node built-ins and local files", () => {
+  // The release job runs it without npm ci, so a package import fails only at release time.
+  const seen = new Set();
+  const visit = (url) => {
+    if (seen.has(url.href)) return;
+    seen.add(url.href);
+    const source = readFileSync(url, "utf8");
+    for (const [, spec] of source.matchAll(/^\s*(?:import|export)\b[^"']*?from\s+["']([^"']+)["']/gm)) {
+      if (spec.startsWith("node:")) continue;
+      assert.ok(spec.startsWith("."), `${url.pathname} imports the package ${spec}`);
+      visit(new URL(spec, url));
+    }
+  };
+  visit(new URL("./npm-packages.mjs", import.meta.url));
+});
+
 test("one package per release target, named as astgen looks them up", () => {
   assert.deepEqual(PACKAGE_NAMES, [
     "@appthreat/parsa-linux-x64",
