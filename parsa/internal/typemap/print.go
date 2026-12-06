@@ -33,7 +33,10 @@ const (
 	typeUnwritable
 )
 
-var importSpecifierRe = regexp.MustCompile(`import\("([^"]+)"(?:,\s*\{\s*with:\s*\{\s*"resolution-mode":\s*"import"\s*\}\s*\})?\)`)
+// importSpecifierRe matches an import type and its attributes, which are dropped: the
+// `"resolution-mode"` TypeScript adds, and the attributes of an ambient module declared with them
+// (`typeof import("*.css", { with: { type: "css" } })`, TypeScript 7.1).
+var importSpecifierRe = regexp.MustCompile(`import\("([^"]+)"(?:,\s*\{\s*with:\s*\{[^{}]*\}\s*\})?\)`)
 var typeFileExtRe = regexp.MustCompile(`(\.d)?\.(tsx?|jsx?|mts|cts|mjs|cjs)$`)
 
 // posixRelative is path.relative for two absolute slash separated paths.

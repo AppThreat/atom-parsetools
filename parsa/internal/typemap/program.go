@@ -2,6 +2,7 @@ package typemap
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -58,7 +59,7 @@ func baseOptions() *core.CompilerOptions {
 		SkipLibCheck:                       core.TSTrue,
 		ResolveJsonModule:                  core.TSTrue,
 		Jsx:                                core.JsxEmitPreserve,
-		Lib:                                []string{"lib.es2022.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"},
+		Lib:                                []string{"lib.esnext.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"},
 	}
 }
 
@@ -485,13 +486,14 @@ func BuildSetup(src string, projectFiles []string, disc *Discovery, checkers int
 	} else {
 		cfg = tsoptions.NewParsedCommandLine(opts, rooted, nil, base, fs.CaseSensitivity())
 	}
-	s.Program = compiler.NewProgram(compiler.ProgramOptions{
+	prog, err := compiler.NewProgram(context.Background(), compiler.ProgramOptions{
 		ProgramConfig: compiler.ProgramConfig{Config: cfg, SingleThreaded: core.BoolToTristate(checkers <= 1)},
 		ProgramHosts:  compiler.ProgramHosts{Host: host},
 	})
-	if s.Program == nil {
-		return nil, fmt.Errorf("the TypeScript program could not be created")
+	if err != nil || prog == nil {
+		return nil, fmt.Errorf("the TypeScript program could not be created: %v", err)
 	}
+	s.Program = prog
 	s.Program.BindSourceFiles()
 	return s, nil
 }

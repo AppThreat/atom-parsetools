@@ -4,6 +4,42 @@ Every release lists what changed and, under "Breaking changes", what a consumer 
 (chen, atom, cdxgen, or a script of your own) has to change. Releases before 2.0.0 are described on
 the GitHub releases page.
 
+## 2.0.2
+
+`parsa` is built from the TypeScript 7.1 RC, tag `v7.1-rc` (`7528064`, 2026-12-04), instead of
+`c19df28` from main. The 143 commits in between are mostly checker fixes and performance work.
+One parser change reaches the type maps: files that refer to a namespace named `readonly`,
+`keyof` or `unique` (`let v: readonly.Options`) are now parsed and typed, where `parsa` reported
+them as `syntax-not-parsed`. On three corpus projects the type maps of outline (312,594 keys) and
+nestjs-realworld (6,185) are identical to the old pin's, and mastodon's differ at 41 of 109,555
+keys, all parameters destructured with an empty default (`({ maxId } = {})`) in JavaScript: the
+parameter type is `{}` again, as TypeScript 6 printed it, because TypeScript reverted the change
+(microsoft/TypeScript#65556). The patch in `parsa/patches` applies unchanged. The only API change `parsa`
+needed is in `compiler.NewProgram`, which now takes a `context.Context` and returns an error.
+
+A project that does not set `lib` now gets `lib.esnext` with the DOM libraries, on both engines,
+instead of `lib.es2022`. Methods added since ES2022 were typed as the type of their receiver or
+not at all; they now get their signatures and return types: `Array.prototype.findLast`,
+`toSorted` and `with`, `Object.groupBy`, `Promise.withResolvers`, and on the native engine the
+ES2026 and proposal APIs TypeScript 7.1 adds, such as `Map.prototype.getOrInsert`,
+`Uint8Array.fromBase64`, `Math.sumPrecise` and `Promise.allKeyed`. `WeakMap` and `WeakSet` are
+printed with `WeakKey` keys instead of `object`.
+
+Declaration files that declare an ambient module with import attributes,
+`declare module "*.css" with { type: "css" } { ... }` (new in TypeScript 7.1), did not parse in
+Babel 8 and were left out of the output. astgen now replaces the `with { ... }` clause with
+spaces and parses the file again, so every offset and line still points into the original file;
+the AST keeps the module and its members and drops the attributes. With native types, imports
+that such a module matches get the declared type (`import sheet from "./app.css" with { type:
+"css" }` is `CSSStyleSheet`).
+
+Import types are printed without their attributes on both engines. TypeScript 7.1 writes the
+attributes of an ambient module into the type (`typeof import("*.css", { with: { type: "css" }
+})`), which chen did not read as a module; they are now dropped as the `resolution-mode`
+attribute already was.
+
+`ASTGEN_VERSION` goes to 4.7.2, so caches keyed on it, such as chen's parse cache, are rebuilt.
+
 ## 2.0.1
 
 The file walks in astgen, phpastgen, rbastgen and `parsa` now stay inside the input directory. A
