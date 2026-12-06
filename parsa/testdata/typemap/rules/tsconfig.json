@@ -1,1 +1,1 @@
-{"compilerOptions":{"strict":true,"noEmit":true}}
+{"compilerOptions":{"strict":true,"noEmit":true,"lib":["es2022","dom","dom.iterable"]}}
