@@ -1,0 +1,19 @@
+parsa/testdata/typemap/rules/tsconfig.json
+  s_be86c67422d645::t_2fd8c3d2d7246e 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0db4460a3c5afcb3e9b586d3dd76679de3da1870",
+  "prompts": {},
+  "sessions": {
+    "s_be86c67422d645": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e92f506b-703d-4968-b094-8714e8b7d73e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prabhu Subramanian <prabhu@appthreat.com>"
+    }
+  }
+}
