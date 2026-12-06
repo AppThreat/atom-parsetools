@@ -1,0 +1,85 @@
+parsa/shim/compiler/shim.go
+  s_be86c67422d645::t_7bce733c290e7c 43
+package.json
+  s_be86c67422d645::t_2e8b0df52e97fa 9,32
+parsa/internal/typemap/print_test.go
+  s_be86c67422d645::t_5b4d3dd375b8fc 1-18
+parsa/third_party/typescript.pin
+  s_be86c67422d645::t_7bce733c290e7c 1
+parsa/internal/tsgo/smoke_test.go
+  s_be86c67422d645::t_7bce733c290e7c 45,49-51
+test-fixtures/projects/ts71/with-config/src/wasm.ts
+  s_be86c67422d645::t_0964732848a873 1-6
+test-fixtures/projects/ts71/no-config/src/collections.ts
+  s_be86c67422d645::t_0964732848a873 1-4
+CHANGELOG.md
+  s_be86c67422d645::t_fb186970677fcb 10-12
+  s_be86c67422d645::t_db2004e362755a 7-9,18-42
+  s_be86c67422d645::t_387fe12a592723 13-17
+docs/ASTGEN.md
+  s_be86c67422d645::t_bb8bda32c2c775 229
+test-fixtures/projects/ts71/with-config/src/styles.ts
+  s_be86c67422d645::t_0964732848a873 1-6
+test-fixtures/projects/ts71/with-config/src/assets.d.ts
+  s_be86c67422d645::t_0964732848a873 1-11
+astgen.js
+  s_be86c67422d645::t_bb8bda32c2c775 78-84
+  s_be86c67422d645::t_a21ab9283222fd 740-752,757-770,1934
+  s_be86c67422d645::t_5b4d3dd375b8fc 2071
+parsa/go.mod
+  s_be86c67422d645::t_7bce733c290e7c 9,13-15
+test-fixtures/projects/ts71/with-config/src/lazy.ts
+  s_be86c67422d645::t_e5c02fb257fe84 1-3
+parsa/internal/typemap/pin.txt
+  s_be86c67422d645::t_7bce733c290e7c 1
+test-fixtures/projects/ts71/with-config/src/namespaces.ts
+  s_be86c67422d645::t_0964732848a873 1-7
+test-fixtures/projects/ts71/with-config/tsconfig.json
+  s_be86c67422d645::t_0964732848a873 1-11
+README.md
+  s_be86c67422d645::t_bb8bda32c2c775 47
+test-fixtures/projects/ts71/with-config/package.json
+  s_be86c67422d645::t_e14d88fc0521cb 1-5
+parsa/shim/scanner/shim.go
+  s_be86c67422d645::t_7bce733c290e7c 58-59
+test-fixtures/projects/ts71/no-config/package.json
+  s_be86c67422d645::t_e14d88fc0521cb 1-4
+test-fixtures/baseline/shape-snapshot.json
+  s_be86c67422d645::t_a73e9567066bba 372-374,378-380,405-413,416-418,461-462,464-465,492-494,676-678,4915-4916,4920-4922,4926-4928,4932,4953-4954,4959,4963-4964,4969,5079-5080,5082-5083,6878-6879,6889-6890,6895-6896,6902-6903,6905-6906,6908-6909,6911-6912,6922-6923,6925-6926,6929-6930,6933-6934,7925-7927,7929-7934,7936-7938,8769-8770
+parsa/internal/typemap/program.go
+  s_be86c67422d645::t_7bce733c290e7c 5,489,493-494,496
+  s_be86c67422d645::t_a21ab9283222fd 62
+parsa/shim/checker/shim.go
+  s_be86c67422d645::t_7bce733c290e7c 58,364-365,374-375
+parsa/shim/go.mod
+  s_be86c67422d645::t_7bce733c290e7c 9,12-14
+parsa/shim/tspath/shim.go
+  s_be86c67422d645::t_7bce733c290e7c 143-144
+test-fixtures/astgen-ts71-regression.js
+  s_be86c67422d645::t_83d5883fcfb0cb 1-127,134-171,178-191
+  s_be86c67422d645::t_e5c02fb257fe84 128-133,172-177
+.github/workflows/ci.yml
+  s_be86c67422d645::t_2e8b0df52e97fa 127
+parsa/internal/typemap/print.go
+  s_be86c67422d645::t_5b4d3dd375b8fc 36-39
+parsa/go.sum
+  s_be86c67422d645::t_f405e6d13c8168 5-6,15-20
+parsa/shim/go.sum
+  s_be86c67422d645::t_3000606ad3628a 5-6,15-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c038a34df02ad6fae17eed5b6dad8d8046e7986f",
+  "prompts": {},
+  "sessions": {
+    "s_be86c67422d645": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e92f506b-703d-4968-b094-8714e8b7d73e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prabhu Subramanian <prabhu@appthreat.com>"
+    }
+  }
+}
