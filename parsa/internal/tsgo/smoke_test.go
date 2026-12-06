@@ -42,10 +42,13 @@ func TestSmokeThreeFileProject(t *testing.T) {
 		files = append(files, tspath.RootedFilePath(tspath.RootedPathFromAbsolute(filepath.Join(dir, n))))
 	}
 	cfg := tsoptions.NewParsedCommandLine(opts, files, nil, tspath.RootedDirectoryPath(root), fs.CaseSensitivity())
-	program := compiler.NewProgram(compiler.ProgramOptions{
+	program, err := compiler.NewProgram(context.Background(), compiler.ProgramOptions{
 		ProgramConfig: compiler.ProgramConfig{Config: cfg, SingleThreaded: core.TSTrue},
 		ProgramHosts:  compiler.ProgramHosts{Host: host},
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	program.BindSourceFiles()
 	sf := program.GetSourceFile(tspath.RootedFilePath(tspath.RootedPathFromAbsolute(main)))
 	if sf == nil {

@@ -75,8 +75,13 @@ if (
 // types on records its type phase in astgen_manifest.jsonl. 4.7.1: a
 // project's own compiler options win over astgen's defaults, and a nested
 // project with its own tsconfig.json is typed by a program of its own, so
-// type maps change for most TypeScript projects.
-const ASTGEN_VERSION = "4.7.1";
+// type maps change for most TypeScript projects. 4.7.2: native type maps come
+// from TypeScript 7.1 RC, which also types files that use `readonly.X` or
+// `keyof.X` namespace references; a project without its own `lib` gets
+// lib.esnext instead of lib.es2022 (ES2026 and proposal APIs such as
+// Map.prototype.getOrInsert and Promise.allKeyed are typed); and declaration
+// files with import attributes on ambient modules are parsed.
+const ASTGEN_VERSION = "4.7.2";
 
 const HELP_TEXT = `Options:
   -i, --src      Source directory                                 [default: "."]
@@ -732,10 +737,37 @@ const toAstroAst = (file) => {
   }
 };
 
+// `declare module "*.css" with { type: "css" } { ... }` (import attributes on an ambient module,
+// TypeScript 7.1) does not parse in Babel 8. The `with { ... }` clause is replaced with spaces,
+// newlines kept, so every offset still indexes the original file and the type map lines up. The
+// AST loses the attributes; the module declaration and its members are kept.
+const ambientModuleAttributesRegex =
+  /(\bdeclare\s+module\s+(?:"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*')\s*)(with\s*\{[^{}]*\})/g;
+
+const maskAmbientModuleAttributes = (code) =>
+  code.replace(
+    ambientModuleAttributesRegex,
+    (_match, head, clause) => head + clause.replace(/[^\r\n]/g, " ")
+  );
+
 /**
  * Convert a single JS/TS code snippet to AST
  */
 const codeToJsAst = (file, code, projectType) => {
+  try {
+    return codeToJsAstOnce(file, code, projectType);
+  } catch (err) {
+    if (/\.d\.[cm]?ts$|\.[cm]?tsx?$/i.test(file)) {
+      const masked = maskAmbientModuleAttributes(code);
+      if (masked !== code) {
+        return codeToJsAstOnce(file, masked, projectType);
+      }
+    }
+    throw err;
+  }
+};
+
+const codeToJsAstOnce = (file, code, projectType) => {
   const isJs = /\.(js|jsx|cjs|mjs)$/.test(file);
   if (isJs && projectType === "flow") {
     try {
@@ -1899,7 +1931,7 @@ const DEFAULT_TSC_OPTIONS = {
   skipLibCheck: true,
   resolveJsonModule: true,
   jsx: tsc.JsxEmit.Preserve,
-  lib: ["lib.es2022.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"]
+  lib: ["lib.esnext.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"]
 };
 
 // The options every program gets whatever its configuration says: astgen
@@ -2036,7 +2068,7 @@ const normalizeTypeString = (typeStr, context) => {
   }
   const currentFileName = context?.getSourceFile?.()?.fileName;
   return typeStr.replace(
-    /import\("([^"]+)"(?:,\s*{\s*with:\s*{\s*"resolution-mode":\s*"import"\s*}\s*})?\)/g,
+    /import\("([^"]+)"(?:,\s*{\s*with:\s*{[^{}]*}\s*})?\)/g,
     (_, specifier) =>
       `import("${normalizeImportedTypeSpecifier(specifier, currentFileName)}")`
   );
