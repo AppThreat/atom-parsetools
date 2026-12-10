@@ -1,6 +1,10 @@
-// Runs the inspector helper end to end when a JDK is available: the helper is compiled with
-// every compiler release that can be resolved without downloading anything, and run over the
-// TASTy files of the checked in project. Skipped cleanly when no JDK is present.
+// Runs the inspector helper end to end, on request only: the helper is compiled with every
+// compiler release that can be resolved without downloading anything, and run over the TASTy
+// files of the checked in project. It needs a JDK and a compiler in the caches of this machine;
+// with `CI` or `SCALASEM_TEST_FETCH` set it fetches the first release through sbt where the
+// caches are empty, which needs the network. So it is no part of `npm run test:scala`:
+// `npm run test:scala:jvm` sets SCALASEM_TEST_JVM, without which this file skips. Skipped
+// cleanly when no JDK is present.
 import { strict as assert } from "node:assert";
 import {
   existsSync,
@@ -18,6 +22,13 @@ import {
   resolveToolchain,
   runInspector
 } from "../lib/scalasem/compiler.js";
+
+if (!process.env.SCALASEM_TEST_JVM) {
+  console.log(
+    "scalasem-jvm: skipped, opt in with SCALASEM_TEST_JVM=1 (npm run test:scala:jvm)"
+  );
+  process.exit(0);
+}
 
 const java = process.env.JAVA_HOME
   ? join(
@@ -58,8 +69,9 @@ assert.deepStrictEqual(
 );
 
 // The compiler comes from the caches of this machine, so the releases that resolve without a
-// download vary; at least one is required. On CI the cache starts empty, and the first release
-// is fetched through sbt the way scalasem itself does when installs are allowed. The list runs
+// download vary; at least one is required. With `CI` or `SCALASEM_TEST_FETCH` set, the first
+// release is fetched through sbt the way scalasem itself does when installs are allowed, which
+// is what a machine with empty caches (a CI runner, a fresh container) needs. The list runs
 // through the shapes the helper classpath has to cover: the shaded assembler of 3.3 to 3.9 and
 // the upstream ASM artifacts of 3.10.
 const versions = ["3.3.7", "3.5.2", "3.7.3", "3.8.4", "3.9.0", "3.10.0"];

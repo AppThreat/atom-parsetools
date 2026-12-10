@@ -11,13 +11,15 @@ npm run test:svelte     # astgen: Svelte offset/template/typemap regression
 npm run test:php        # phpastgen: CLI, parser-info, discovery, provenance,
                         # framework facts, legacy, concurrency, regression,
                         # contract snapshot, property-based tests
-npm run test:scala     # scalasem: engine over recorded inspector output, plus a
-                       # JVM run when a JDK and a cached compiler are available
+npm run test:scala     # scalasem: engine over recorded inspector output
 npm run test:ruby       # rbastgen: end-to-end against test-fixtures/projects/ruby-parsing
 bash build.sh --ruby-only && npm run test:ruby   # full local Ruby workflow
+npm run test:scala:jvm # scalasem: the helper on a JVM, opt in: it needs a JDK and a
+                        # cached compiler, or SCALASEM_TEST_FETCH=1 to download
+                        # the first release through sbt
 ```
 
-The Ruby and PHP suites skip themselves cleanly when the plugin bundle or the language runtime is missing, so `npm test` works on any machine with Node 22.
+The Ruby and PHP suites skip themselves cleanly when the plugin bundle or the language runtime is missing, so `npm test` works on any machine with Node 22. The scalasem JVM run is the one suite that continuous integration leaves out: it needs a JDK and a cached compiler, and with `CI` or `SCALASEM_TEST_FETCH` set it downloads the compiler through sbt when the caches are empty, so it runs only on request, with `npm run test:scala:jvm` or with `SCALASEM_TEST_JVM=1` for the file itself.
 
 The single most useful thing to know locally: `ci/verify-packed-tarball.sh` is the release check, and it runs the same way on a laptop as in CI. It packs the tarball, installs it into a scratch project, and parses fixtures with the installed copy.
 
