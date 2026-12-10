@@ -2037,6 +2037,16 @@ const normalizeImportedTypeSpecifier = (specifier, currentFileName) => {
     }
   }
 
+  // A query or a fragment picks a representation of the module, not the module itself
+  // (Vite's `./logo.svg?url`, `./worker.js?worker`, `./data.js?raw`): TypeScript prints the
+  // suffix verbatim, where it would defeat the extension strip below and name a module that
+  // exists on no filesystem. Node reads a specifier the same way, dropping the search and the
+  // fragment before a file URL becomes a path. A leading `#` is no fragment: it names a subpath
+  // the package's own `imports` field resolves, so the search starts past it.
+  normalizedSpecifier = normalizedSpecifier.startsWith("#")
+    ? `#${normalizedSpecifier.slice(1).split(/[?#]/, 1)[0]}`
+    : normalizedSpecifier.split(/[?#]/, 1)[0];
+
   // A specifier that runs through node_modules names a file of a package.
   // TypeScript prints one when a `paths` alias covers the directory that holds
   // node_modules (`"@app/*": ["./*"]` prints `@app/node_modules/pkg/index`), so
