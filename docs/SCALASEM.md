@@ -401,9 +401,11 @@ of it.
 `npm run test:scala` covers the engine without a JVM. It uses recorded inspector output for
 several compiler releases, recorded sbt 1 and sbt 2 inventory sessions, recorded SemanticDB
 documents of a Scala 2 module, and the recorded facts of compiled fixture projects for the
-evidence rules. It also runs the helper end to end when a JDK is present. The JVM part
-compiles the helper with every release the local caches hold; with `CI` or
-`SCALASEM_TEST_FETCH` set, it fetches the first release when the caches are empty. After a
+evidence rules. The helper itself runs end to end only on request: `npm run test:scala:jvm`
+compiles it with every release the local caches hold, which needs a JDK, and with `CI` or
+`SCALASEM_TEST_FETCH` set it fetches the first release when the caches are empty. The test file
+skips unless `SCALASEM_TEST_JVM` is set, so continuous integration and `npm run test:scala`
+leave it out. After a
 change to the helper, `npm run test:scala:record` re-records the inspector output the engine
 tests read, and `node test-fixtures/record-scalasem-evidence.js <dir> <name>` re-records the
 facts of a compiled fixture project.
