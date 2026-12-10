@@ -1,0 +1,29 @@
+package.json
+  s_aa3993ea51ff96::t_1be742be91f630 37,39
+test-fixtures/scalasem-jvm.js
+  s_aa3993ea51ff96::t_ef712cddc962d6 3-7
+  s_aa3993ea51ff96::t_cd044ade26f4af 72-74
+  s_aa3993ea51ff96::t_080f0d811cf264 1-2
+  s_aa3993ea51ff96::t_611421e8f1fc62 26-32
+docs/SCALASEM.md
+  s_aa3993ea51ff96::t_80b55f51df0eec 404-408
+docs/TESTING.md
+  s_aa3993ea51ff96::t_1498e33e0ce1ba 18-19,22
+  s_aa3993ea51ff96::t_16e41a3339e678 14,17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b7351a765ef07b0b4e8af1a11b72331f307ff8ca",
+  "prompts": {},
+  "sessions": {
+    "s_aa3993ea51ff96": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "sess_cd334150-4a8c-4090-aa7e-68db985ce59f",
+        "model": "GLM-5.3"
+      },
+      "human_author": "Prabhu Subramanian <prabhu@appthreat.com>"
+    }
+  }
+}
