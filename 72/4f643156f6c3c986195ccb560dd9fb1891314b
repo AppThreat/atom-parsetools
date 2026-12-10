@@ -1,0 +1,30 @@
+test-fixtures/astgen-import-query-regression.js
+  s_aa3993ea51ff96::t_d7d10b9bc2a4e2 1-9,15-58
+  s_aa3993ea51ff96::t_c505b03362b903 10-14
+test-fixtures/projects/import-query-regression/dyn.ts
+  s_aa3993ea51ff96::t_2395b11353ca4b 1-11
+  s_aa3993ea51ff96::t_3aac8c9218fea7 12-14
+astgen.js
+  s_aa3993ea51ff96::t_ae9a17859b3398 2040-2046
+  s_aa3993ea51ff96::t_e3ab07e196a019 2047-2049
+test-fixtures/projects/import-query-regression/helper.js
+  s_aa3993ea51ff96::t_1c8a162fe513da 1-3
+test-fixtures/projects/import-query-regression/package.json
+  s_aa3993ea51ff96::t_10e185ba34c6b3 1-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "724f643156f6c3c986195ccb560dd9fb1891314b",
+  "prompts": {},
+  "sessions": {
+    "s_aa3993ea51ff96": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "sess_cd334150-4a8c-4090-aa7e-68db985ce59f",
+        "model": "GLM-5.3"
+      },
+      "human_author": "Prabhu Subramanian <prabhu@appthreat.com>"
+    }
+  }
+}
