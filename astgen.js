@@ -81,7 +81,7 @@ if (
 // lib.esnext instead of lib.es2022 (ES2026 and proposal APIs such as
 // Map.prototype.getOrInsert and Promise.allKeyed are typed); and declaration
 // files with import attributes on ambient modules are parsed.
-const ASTGEN_VERSION = "4.7.2";
+const ASTGEN_VERSION = "4.7.3";
 
 const HELP_TEXT = `Options:
   -i, --src      Source directory                                 [default: "."]
