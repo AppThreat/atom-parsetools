@@ -1,0 +1,32 @@
+astgen.js
+  h_0926447d100ad2 84
+docs/ASTGEN.md
+  h_0926447d100ad2 153,155
+htmlAst.js
+  h_0926447d100ad2 38-62,64-99,191-197,223-463,466-469,471,473,475,484,498-499,583-612,614-622,625-627,677,700-713,716-721,745,747,750-752,764-765,767-768,772,775,777-781
+package-lock.json
+  h_0926447d100ad2 3,9
+package.json
+  h_0926447d100ad2 3
+test-fixtures/astgen-html-regression.js
+  h_0926447d100ad2 22-27,181-272
+test-fixtures/projects/webdevred-html/bindings.html
+  h_0926447d100ad2 1-17
+test-fixtures/projects/webdevred-html/elements.html
+  h_0926447d100ad2 1-11
+test-fixtures/projects/webdevred-html/fake.html
+  h_0926447d100ad2 1-5
+test-fixtures/projects/webdevred-html/unterminated.html
+  h_0926447d100ad2 1-2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f175ed938c76f96387790a5d88068ca4dfc81e1b",
+  "prompts": {},
+  "humans": {
+    "h_0926447d100ad2": {
+      "author": "Prabhu Subramanian <prabhu@appthreat.com>"
+    }
+  }
+}
