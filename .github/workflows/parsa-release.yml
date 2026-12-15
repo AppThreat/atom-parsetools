@@ -91,13 +91,13 @@ jobs:
 
   # Runs the cross-compiled binaries where they belong. The Apple silicon runners are scarce, so the
   # darwin-arm64 binary runs here only for a release (ci.yml builds and tests parsa on Apple silicon
-  # for every change); the Intel macOS runner runs darwin-amd64 every time.
+  # for every change).
   run:
     needs: build
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(github.event_name == 'release' && '[{"os":"ubuntu-24.04-arm","bin":"parsa-linux-arm64"},{"os":"windows-latest","bin":"parsa-windows-amd64.exe"},{"os":"windows-11-arm","bin":"parsa-windows-arm64.exe"},{"os":"macos-15","bin":"parsa-darwin-arm64"},{"os":"macos-15-intel","bin":"parsa-darwin-amd64"}]' || '[{"os":"ubuntu-24.04-arm","bin":"parsa-linux-arm64"},{"os":"windows-latest","bin":"parsa-windows-amd64.exe"},{"os":"macos-15-intel","bin":"parsa-darwin-amd64"}]') }}
+        include: ${{ fromJSON(github.event_name == 'release' && '[{"os":"ubuntu-24.04-arm","bin":"parsa-linux-arm64"},{"os":"windows-latest","bin":"parsa-windows-amd64.exe"},{"os":"windows-11-arm","bin":"parsa-windows-arm64.exe"},{"os":"macos-15","bin":"parsa-darwin-arm64"}]' || '[{"os":"ubuntu-24.04-arm","bin":"parsa-linux-arm64"},{"os":"windows-latest","bin":"parsa-windows-amd64.exe"}]') }}
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -183,7 +183,7 @@ jobs:
 
   # One npm package per target, published with provenance through npm trusted publishing: each
   # package's npmjs settings name this repository and this workflow file
-  # (parsa/scripts/setup-npm-trusted-publishing.sh). ci.yml waits for all six before it publishes
+  # (parsa/scripts/setup-npm-trusted-publishing.sh). ci.yml waits for all of them before it publishes
   # @appthreat/atom-parsetools with exact-version optional dependencies on them.
   npm-packages:
     needs: [build, run]

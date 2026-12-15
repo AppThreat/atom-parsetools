@@ -85,7 +85,7 @@ jobs:
         fi
         dist_tag=$(node parsa/scripts/npm-packages.mjs dist-tag "$version")
         # the parsa platform packages come from parsa-release.yml on the GitHub release; the root
-        # package depends on them at the exact version, so it waits until all six are published
+        # package depends on them at the exact version, so it waits until all of them are published
         node parsa/scripts/npm-packages.mjs wait "$version" 2700
         node parsa/scripts/npm-packages.mjs optional-deps package.json "$version"
         npm publish --provenance --access=public --tag "$dist_tag"
@@ -95,11 +95,19 @@ jobs:
   # under the watchdog, then runs astgen's native integration tests against the built binary, which
   # the build job skips because it has no Go toolchain.
   parsa:
-    runs-on: ${{ matrix.os }}
+    # The check names stay parsa (ubuntu-latest) and parsa (macos-latest); only the macOS leg's
+    # runner changes, because GitHub-hosted Apple silicon runners are scarce and queue for a long
+    # time. appthreat-mac is the AppThreat self-hosted macOS runner registered for this repository.
+    name: parsa (${{ matrix.os }})
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        include:
+        - os: ubuntu-latest
+          runner: ubuntu-latest
+        - os: macos-latest
+          runner: [self-hosted, appthreat-mac]
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       with:

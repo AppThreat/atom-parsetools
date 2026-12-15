@@ -4,6 +4,27 @@ Every release lists what changed and, under "Breaking changes", what a consumer 
 (chen, atom, cdxgen, or a script of your own) has to change. Releases before 2.0.0 are described on
 the GitHub releases page.
 
+## 2.0.5
+
+`@appthreat/parsa-darwin-x64` is no longer published. npm deleted its 2.0.3 and 2.0.4 releases
+within days, and in the case of 2.0.4 within two hours, of publishing them, each time without a
+notice to the maintainers and without any change to the binary that would explain it (#110). A
+lockfile that names the missing package fails every pnpm install, on every platform, because pnpm
+verifies each entry against the registry; this stopped the cdxgen 13.10.0 container images.
+
+parsa is now built, tested and released for five targets: Linux and Windows on x64 and arm64, and
+macOS on Apple silicon. `build-release.sh` no longer builds `parsa-darwin-amd64`, the GitHub
+release and ghcr.io no longer carry it, and the root package's optional dependencies no longer
+name the darwin-x64 package.
+
+### Breaking changes
+
+On an Intel Mac astgen writes the JavaScript and TypeScript type maps with TypeScript 6, as it does
+on any host without a parsa package, and records that engine in `astgen_manifest.jsonl`. Setting
+`ASTGEN_NATIVE_BIN` to a parsa binary built from source with `GOOS=darwin GOARCH=amd64` still
+works. A consumer that pins `@appthreat/parsa-darwin-x64` or keeps it in a lockfile should drop it;
+cdxgen does so with a pnpm override.
+
 ## 2.0.4
 
 Version 2.0.3 of `@appthreat/parsa-darwin-x64` was published with the release and deleted from the

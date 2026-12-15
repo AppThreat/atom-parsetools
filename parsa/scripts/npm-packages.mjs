@@ -25,11 +25,12 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { nativePackageName } from "../../lib/typemap/native-package.mjs";
 
-// npm's os/cpu names, and the Go target build-release.sh writes for each.
+// npm's os/cpu names, and the Go target build-release.sh writes for each. There is no darwin-x64
+// package: npm deleted its 2.0.3 and 2.0.4 releases shortly after they were published (#110), so
+// Intel Macs keep astgen on TypeScript 6.
 export const TARGETS = [
   { os: "linux", cpu: "x64", goos: "linux", goarch: "amd64" },
   { os: "linux", cpu: "arm64", goos: "linux", goarch: "arm64" },
-  { os: "darwin", cpu: "x64", goos: "darwin", goarch: "amd64" },
   { os: "darwin", cpu: "arm64", goos: "darwin", goarch: "arm64" },
   { os: "win32", cpu: "x64", goos: "windows", goarch: "amd64" },
   { os: "win32", cpu: "arm64", goos: "windows", goarch: "arm64" }

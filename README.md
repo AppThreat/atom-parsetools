@@ -23,11 +23,12 @@ stays a requirement.
 npm install -g @appthreat/atom-parsetools
 ```
 
-npm also installs `parsa` from one of six platform packages, `@appthreat/parsa-<os>-<cpu>` for
-Linux, macOS and Windows on x64 and arm64, which this package lists as optional dependencies. The
-Linux packages serve glibc and musl alike. astgen finds the binary on its own, so atom, chen and
-cdxgen need no setting. On a host without a package (32-bit ARM, riscv64, ppc64), or after
-`npm install --omit=optional`, astgen writes the type maps with TypeScript 6 instead, as 1.x did.
+npm also installs `parsa` from one of five platform packages, `@appthreat/parsa-<os>-<cpu>` for
+Linux and Windows on x64 and arm64 and macOS on Apple silicon, which this package lists as optional
+dependencies. The Linux packages serve glibc and musl alike. astgen finds the binary on its own, so
+atom, chen and cdxgen need no setting. On a host without a package (Intel Macs, 32-bit ARM,
+riscv64, ppc64), or after `npm install --omit=optional`, astgen writes the type maps with
+TypeScript 6 instead, as 1.x did.
 
 The `parsa` binaries are also attached to each [GitHub release](https://github.com/AppThreat/atom-parsetools/releases)
 with `.sha256` files and build provenance, and published to `ghcr.io/appthreat/parsa`. Each release

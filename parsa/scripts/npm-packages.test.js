@@ -28,7 +28,6 @@ test("one package per release target, named as astgen looks them up", () => {
   assert.deepEqual(PACKAGE_NAMES, [
     "@appthreat/parsa-linux-x64",
     "@appthreat/parsa-linux-arm64",
-    "@appthreat/parsa-darwin-x64",
     "@appthreat/parsa-darwin-arm64",
     "@appthreat/parsa-win32-x64",
     "@appthreat/parsa-win32-arm64"
@@ -47,7 +46,8 @@ test("stage writes a package per target with the binary, executable, under bin/,
     assert.throws(() => stage(dist, out, "2.0.0-rc.1"), /missing release SBOM/);
     writeFileSync(join(dist, SBOM_NAME), '{"bomFormat":"CycloneDX"}');
     const dirs = stage(dist, out, "2.0.0-rc.1");
-    assert.equal(dirs.length, 6);
+    assert.equal(dirs.length, TARGETS.length);
+    assert.equal(TARGETS.length, 5);
     const linux = JSON.parse(readFileSync(join(out, "parsa-linux-x64", "package.json"), "utf8"));
     assert.equal(linux.name, "@appthreat/parsa-linux-x64");
     assert.equal(linux.version, "2.0.0-rc.1");
