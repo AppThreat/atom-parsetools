@@ -85,7 +85,7 @@ jobs:
         fi
         dist_tag=$(node parsa/scripts/npm-packages.mjs dist-tag "$version")
         # the parsa platform packages come from parsa-release.yml on the GitHub release; the root
-        # package depends on them at the exact version, so it waits until all six are published
+        # package depends on them at the exact version, so it waits until all of them are published
         node parsa/scripts/npm-packages.mjs wait "$version" 2700
         node parsa/scripts/npm-packages.mjs optional-deps package.json "$version"
         npm publish --provenance --access=public --tag "$dist_tag"
