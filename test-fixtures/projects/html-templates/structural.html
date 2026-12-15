@@ -1,0 +1,5 @@
+<li *ngFor="let it of items$ | async; let i = index"></li>
+<li *ngFor="let item of items | slice:0:5; trackBy: byId"></li>
+<div *ngIf="user$ | async as user; else loading"></div>
+<div *ngIf="user$ | async as user"></div>
+<ng-container *ngTemplateOutlet="tpl; context: {$implicit: x | p}"></ng-container>

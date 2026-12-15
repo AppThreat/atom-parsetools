@@ -4,6 +4,38 @@ Every release lists what changed and, under "Breaking changes", what a consumer 
 (chen, atom, cdxgen, or a script of your own) has to change. Releases before 2.0.0 are described on
 the GitHub releases page.
 
+## 2.0.6
+
+astgen reads `.html` templates (Alpine pages and Angular component templates) the way a browser
+tokenizes them, and lowers Angular bindings more completely (#107). `ASTGEN_VERSION` goes to
+4.8.0, so caches keyed on the astgen version, chen's parse cache included, are rebuilt. Only the
+AST JSON of `.html` files changes.
+
+Pipes nested in parentheses, call arguments, arrays, objects, index expressions, conditionals,
+operator chains, assignments and other pipe arguments are lowered to calls, where they used to
+come out as bitwise-or or as `__astgen_unparsed`. A pipe argument may be a conditional. Single-quoted
+values, entity references (astral and legacy ones included) and unquoted values keep exact
+offsets. Bindings inside comments, bogus comments and the text of `<script>`, `<style>`,
+`<textarea>` and `<title>` are no longer emitted, and an apostrophe in text or in an attribute
+name no longer hides a comment from the scan. The scan is linear in the size of the file, where an
+unclosed quote made it quadratic.
+
+Event bindings (`(click)`, `@click`, `x-on:click`) emit their expression, or a
+`SequenceExpression` of their statements, and structural directives (`*ngFor`, `*ngIf`,
+`*ngTemplateOutlet`) emit the expressions of their microsyntax. In a file that carries a binding,
+elements with plain attributes and custom elements emit for their presence, with plain attributes
+as `StringLiteral` values; a page with no binding still yields no AST. A value nested too deeply to
+lower degrades to `__astgen_unparsed` instead of failing the file.
+
+### Breaking changes
+
+A consumer that reads the `.html` AST sees more elements and attributes: `JSXAttribute`s whose
+value is a `StringLiteral` (plain attributes such as `href="/home"`, with the source name), and
+attributes named `(click)`, `*ngFor`, `@click`, `x-on:click`, `x-model`, `x-show` and `x-for`. A
+recognizer that treats an attribute name as a sink should check that the value is an expression.
+The `JSXExpressionContainer` of a bound attribute now spans the value with its quotes, and the
+`<name>_data` identifier of a named `x-data` has zero width at the name it calls.
+
 ## 2.0.5
 
 `@appthreat/parsa-darwin-x64` is no longer published. npm deleted its 2.0.3 and 2.0.4 releases

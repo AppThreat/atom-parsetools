@@ -1,0 +1,11 @@
+<app-static html="fixed text"></app-static>
+<app-event (click)="noop()"></app-event>
+<app-struct *ngIf="show"></app-struct>
+<app-interp html="{{ label }}"></app-interp>
+<app-unquoted [title]=label></app-unquoted>
+<app-anim [@fade]="state"></app-anim>
+<app-selfclose html="fixed text"/>
+<app-bound [title]="label"></app-bound>
+<div [title]="label"><app-nested html="fixed"></app-nested></div>
+<app-noattr></app-noattr>
+<app-plainattr html=fixed></app-plainattr>

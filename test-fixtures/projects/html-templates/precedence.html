@@ -1,0 +1,12 @@
+<p [title]="a | uppercase || c"></p>
+<p [title]="a && (x | p:a)"></p>
+<p [title]="c ? a ?? (x | p:a) : y"></p>
+<p [title]="{k: x | p:a, other: 2}"></p>
+<p [title]="{[(x | p:a)]: 1, k: 2}"></p>
+<p [title]="a[0][(x | p:a)]"></p>
+<p [title]="('a\\' | p:x)"></p>
+<p [title]="a &amp;&amp; b"></p>
+<p title="&#999999999;">x</p>
+<p (click)="save(); close()" [title]="y"></p>
+<div @click="go()"></div>
+<app-x html="fixed" [title]="x" class="c" disabled></app-x>
