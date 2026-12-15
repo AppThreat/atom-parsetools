@@ -1,0 +1,14 @@
+<p don't>x</p><!-- <div [innerHTML]="evil1"></div> --><p>it's</p><p [x]="ok1"></p>
+<p title=don't>x</p><!-- <div [innerHTML]="evil2"></div> --><p [x]="ok2"></p>
+<p>if a<b then don't</p><!-- <div [innerHTML]="evil3"></div> --><p>won't</p><p [x]="ok3"></p>
+<p title="x > <!--"></p><p [x]="ok4"></p>
+<p don't>x</p><p [x]="ok5"></p><p>it's</p>
+<!-- a > b <p [innerHTML]="evil0"></p> -->
+<![CDATA[ <p [innerHTML]="evil4"></p> ]]>
+<! <p [innerHTML]="evil5"> >
+<?php <p [innerHTML]="evil6"> ?>
+<textarea><p [innerHTML]="evil7"></p></textarea>
+<title><p [innerHTML]="evil8"></p></title>
+<script>x</script foo><p [x]="ok6"></p>
+<!--><p [x]="ok7"></p>
+<!-- end -->

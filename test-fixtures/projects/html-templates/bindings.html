@@ -1,0 +1,17 @@
+<div [innerHTML]="note | trustHtml"></div>
+<div [innerHTML]="(note | trustHtml: mode)"></div>
+<div [title]="wrap(note | trustHtml)"></div>
+<div [title]="[note | trustHtml, other]"></div>
+<div [title]="note | p1:(other | p2)"></div>
+<div [title]="a || b"></div>
+<div [title]="'a|b' | uppercase"></div>
+<div [title]="cond ? (note | trustHtml) : fallback"></div>
+<p [title]='label()'></p>
+<p x-html='msg'></p>
+<p (click)='go()'></p>
+<p *ngIf='show'></p>
+<!-- <p [title]="helper(today)"></p> -->
+<!--
+  <p [title]="hidden(x)"></p>
+-->
+<p [title]="real(y)"></p>
