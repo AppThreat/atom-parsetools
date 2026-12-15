@@ -4,6 +4,33 @@ Every release lists what changed and, under "Breaking changes", what a consumer 
 (chen, atom, cdxgen, or a script of your own) has to change. Releases before 2.0.0 are described on
 the GitHub releases page.
 
+## 2.0.4
+
+The code is the same as 2.0.3. Version 2.0.3 of `@appthreat/parsa-darwin-x64` was published with the
+release and deleted from the npm registry three days later (#110), so on an Intel Mac
+`@appthreat/atom-parsetools@2.0.3` installs without a `parsa` binary and without a warning. npm
+does not accept a version number again once it has been unpublished, so this release publishes
+all six platform packages and the root package as 2.0.4. `ASTGEN_VERSION` stays at 4.7.3 because
+the output does not change.
+
+## 2.0.3
+
+A dynamic `import()` with a query or a fragment (`import("./helper.js?raw")`, Vite's
+`import("./logo.svg?url")`) names a module, and the suffix is not part of its path. TypeScript
+prints the suffix verbatim in the type strings astgen writes, where it defeated the extension
+strip, so a type map kept `typeof import("./helper.js?raw")` while the plain import beside it
+normalized to `typeof import("./helper")`. The normalized specifier now drops everything from the
+first `?` or `#`, the way Node reads a specifier before a file URL becomes a path. A leading `#`
+names a subpath that the package's own `imports` field resolves, so it stays and the query after it
+goes (#104).
+
+`ASTGEN_VERSION` goes to 4.7.3, so caches keyed on the astgen version, chen's parse cache
+included, are rebuilt. The AST JSON of a file is unchanged.
+
+The scalasem JVM test no longer runs as part of `npm test` and `npm run test:scala`. On a runner
+whose caches start empty it fetched a Scala compiler through sbt, which stopped the job in some
+runs and not others. It now runs on request with `npm run test:scala:jvm` (#105).
+
 ## 2.0.2
 
 `parsa` is built from the TypeScript 7.1 RC, tag `v7.1-rc` (`7528064`, 2026-12-04), instead of
