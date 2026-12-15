@@ -42,10 +42,10 @@
   },
   "dependencies": {
     "@appthreat/atom-common": "^1.2.0",
-    "@babel/parser": "^8.1.0",
+    "@babel/parser": "^8.1.7",
     "@typescript/typescript6": "^6.0.2",
     "hermes-parser": "^0.37.0",
-    "svelte": "5.57.3"
+    "svelte": "5.61.0"
   },
   "bin": {
     "astgen": "astgen.js",

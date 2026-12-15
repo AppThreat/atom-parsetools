@@ -6,12 +6,16 @@ the GitHub releases page.
 
 ## 2.0.4
 
-The code is the same as 2.0.3. Version 2.0.3 of `@appthreat/parsa-darwin-x64` was published with the
-release and deleted from the npm registry three days later (#110), so on an Intel Mac
-`@appthreat/atom-parsetools@2.0.3` installs without a `parsa` binary and without a warning. npm
-does not accept a version number again once it has been unpublished, so this release publishes
-all six platform packages and the root package as 2.0.4. `ASTGEN_VERSION` stays at 4.7.3 because
-the output does not change.
+Version 2.0.3 of `@appthreat/parsa-darwin-x64` was published with the release and deleted from the
+npm registry three days later (#110), so on an Intel Mac `@appthreat/atom-parsetools@2.0.3`
+installs without a `parsa` binary and without a warning. npm does not accept a version number
+again once it has been unpublished, so this release publishes all six platform packages and the
+root package as 2.0.4.
+
+The dependencies are updated: @babel/parser 8.1.7, svelte 5.61.0, the vendored nikic/php-parser
+5.10.0 and the bundled parser gem 3.3.14.0. The AST shape and PHP contract snapshots and the
+Ruby regression tests pass without changes, so `ASTGEN_VERSION` stays at 4.7.3. `parsa` is still
+built from TypeScript `v7.1-rc`, the newest 7.1 tag.
 
 ## 2.0.3
 

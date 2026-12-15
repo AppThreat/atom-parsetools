@@ -136,7 +136,7 @@ Options:
       --help                  print usage
 ```
 
-The PHP parser (nikic/php-parser 5.9.0, grammars 8.0 to 8.5) is vendored under `plugins/`, so only
+The PHP parser (nikic/php-parser 5.10.0, grammars 8.0 to 8.5) is vendored under `plugins/`, so only
 a PHP runtime is needed. A batch run writes one JSON per file plus `phpastgen_manifest.jsonl` and,
 when a file fails, `phpastgen_diagnostics.jsonl`. Details are in the [phpastgen guide](docs/PHPASTGEN.md).
 
