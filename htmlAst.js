@@ -87,9 +87,14 @@ const decodeWithMap = (raw) => {
   while ((m = ENTITY_RE.exec(raw)) !== null) {
     let decoded;
     if (m[1] !== undefined) {
-      const code = /^[xX]/.test(m[1]) ? parseInt(m[1].slice(1), 16) : parseInt(m[1], 10);
+      const code = /^[xX]/.test(m[1])
+        ? parseInt(m[1].slice(1), 16)
+        : parseInt(m[1], 10);
       decoded =
-        Number.isFinite(code) && code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff)
+        Number.isFinite(code) &&
+        code > 0 &&
+        code <= 0x10ffff &&
+        (code < 0xd800 || code > 0xdfff)
           ? String.fromCodePoint(code)
           : "�";
     } else {
@@ -108,7 +113,8 @@ const decodeWithMap = (raw) => {
 };
 
 const isAsciiAlpha = (c) => (c >= "a" && c <= "z") || (c >= "A" && c <= "Z");
-const isHtmlSpace = (c) => c === " " || c === "\t" || c === "\n" || c === "\r" || c === "\f";
+const isHtmlSpace = (c) =>
+  c === " " || c === "\t" || c === "\n" || c === "\r" || c === "\f";
 
 /**
  * Read one start or end tag from `from` (the first character of its name) the
@@ -124,7 +130,8 @@ const isHtmlSpace = (c) => c === " " || c === "\t" || c === "\n" || c === "\r" |
 const scanTag = (code, from) => {
   const n = code.length;
   let i = from;
-  while (i < n && !isHtmlSpace(code[i]) && code[i] !== "/" && code[i] !== ">") i++;
+  while (i < n && !isHtmlSpace(code[i]) && code[i] !== "/" && code[i] !== ">")
+    i++;
   const name = code.slice(from, i);
   const attrs = [];
   let selfClosing = false;
@@ -134,7 +141,8 @@ const scanTag = (code, from) => {
       i++;
       continue;
     }
-    if (c === ">") return { name, attrs, selfClosing, end: i + 1, closed: true };
+    if (c === ">")
+      return { name, attrs, selfClosing, end: i + 1, closed: true };
     if (c === "/") {
       selfClosing = code[i + 1] === ">";
       i++;
@@ -143,7 +151,14 @@ const scanTag = (code, from) => {
     // an attribute; an `=` where a name starts belongs to the name
     const nameStart = i;
     i++;
-    while (i < n && !isHtmlSpace(code[i]) && code[i] !== "/" && code[i] !== ">" && code[i] !== "=") i++;
+    while (
+      i < n &&
+      !isHtmlSpace(code[i]) &&
+      code[i] !== "/" &&
+      code[i] !== ">" &&
+      code[i] !== "="
+    )
+      i++;
     const attrName = code.slice(nameStart, i);
     let j = i;
     while (j < n && isHtmlSpace(code[j])) j++;
@@ -174,7 +189,12 @@ const scanTag = (code, from) => {
     } else {
       valueStart = j;
       valueEnd = j;
-      while (valueEnd < n && !isHtmlSpace(code[valueEnd]) && code[valueEnd] !== ">") valueEnd++;
+      while (
+        valueEnd < n &&
+        !isHtmlSpace(code[valueEnd]) &&
+        code[valueEnd] !== ">"
+      )
+        valueEnd++;
       i = valueEnd;
     }
     const raw = code.slice(valueStart, valueEnd);
@@ -240,7 +260,11 @@ const scanStartTags = (code) => {
       continue;
     }
     const next = code[i + 1] ?? "";
-    if (next === "!" || next === "?" || (next === "/" && !isAsciiAlpha(code[i + 2] ?? ""))) {
+    if (
+      next === "!" ||
+      next === "?" ||
+      (next === "/" && !isAsciiAlpha(code[i + 2] ?? ""))
+    ) {
       if (next === "/" && code[i + 2] === ">") {
         i += 3;
         continue;
@@ -309,7 +333,8 @@ const eachNode = (root, fn) => {
     }
     if (!node || typeof node !== "object" || seen.has(node)) continue;
     seen.add(node);
-    if (typeof node.start === "number" && typeof node.end === "number") fn(node);
+    if (typeof node.start === "number" && typeof node.end === "number")
+      fn(node);
     for (const key of Object.keys(node)) {
       if (key === "loc" || key === "range" || key === "extra") continue;
       const v = node[key];
@@ -323,7 +348,8 @@ const shiftNode = (starts, node, delta) =>
   eachNode(node, (n) => {
     n.start += delta;
     n.end += delta;
-    if (n.loc) n.loc = { start: posOf(starts, n.start), end: posOf(starts, n.end) };
+    if (n.loc)
+      n.loc = { start: posOf(starts, n.start), end: posOf(starts, n.end) };
   });
 
 /** Remap every node's [start, end) from decoded coordinates (base `start`) to raw ones. */
@@ -336,7 +362,8 @@ const remapDecoded = (starts, node, start, map) => {
   return eachNode(node, (n) => {
     n.start = rawAt(n.start);
     n.end = rawAt(n.end);
-    if (n.loc) n.loc = { start: posOf(starts, n.start), end: posOf(starts, n.end) };
+    if (n.loc)
+      n.loc = { start: posOf(starts, n.start), end: posOf(starts, n.end) };
   });
 };
 
@@ -348,12 +375,15 @@ const synthNode = (ctx, type, props, start, end) => ({
   loc: { start: posOf(ctx.starts, start), end: posOf(ctx.starts, end) }
 });
 
-const identifier = (ctx, name, start, end) => synthNode(ctx, "Identifier", { name }, start, end);
+const identifier = (ctx, name, start, end) =>
+  synthNode(ctx, "Identifier", { name }, start, end);
 
 /** The stand-in for a value that could not be parsed, covering its source text. */
-const unparsed = (ctx, start, end) => identifier(ctx, "__astgen_unparsed", start, end);
+const unparsed = (ctx, start, end) =>
+  identifier(ctx, "__astgen_unparsed", start, end);
 
-const isUnparsed = (node) => node?.type === "Identifier" && node.name === "__astgen_unparsed";
+const isUnparsed = (node) =>
+  node?.type === "Identifier" && node.name === "__astgen_unparsed";
 
 /**
  * Parse `text` (a slice of the file at absolute offset `start`) as an expression.
@@ -369,7 +399,12 @@ const subExpression = (ctx, text, start, valueMap = null) => {
       plugins: ["typescript", "jsx"]
     });
   } catch {
-    return remapDecoded(ctx.starts, unparsed(ctx, start, start + text.length), start, valueMap);
+    return remapDecoded(
+      ctx.starts,
+      unparsed(ctx, start, start + text.length),
+      start,
+      valueMap
+    );
   }
   // the wrapper parens put the value at offset 1
   const shifted = shiftNode(ctx.starts, parsed, start - 1);
@@ -434,7 +469,11 @@ const splitTopLevel = (text, seps) => {
   let from = 0;
   eachTopLevel(text, (i, c) => {
     if (!seps.includes(c)) return;
-    if (c === "|" && (text[i + 1] === "|" || text[i - 1] === "|" || text[i + 1] === "=")) return;
+    if (
+      c === "|" &&
+      (text[i + 1] === "|" || text[i - 1] === "|" || text[i + 1] === "=")
+    )
+      return;
     segments.push([from, i]);
     from = i + 1;
   });
@@ -679,7 +718,8 @@ const topLevelBinaryOps = (text) => {
 };
 
 const isOptionalChain = (node) =>
-  node?.type === "OptionalMemberExpression" || node?.type === "OptionalCallExpression";
+  node?.type === "OptionalMemberExpression" ||
+  node?.type === "OptionalCallExpression";
 
 const isCalleeShaped = (node) =>
   !!node &&
@@ -751,7 +791,13 @@ const applySuffix = (ctx, base, suffix, start) => {
     abs += lead;
     if (!rest) return cur;
     if (rest[0] === "!" && rest[1] !== "=") {
-      cur = synthNode(ctx, "TSNonNullExpression", { expression: cur }, cur.start, abs + 1);
+      cur = synthNode(
+        ctx,
+        "TSNonNullExpression",
+        { expression: cur },
+        cur.start,
+        abs + 1
+      );
       rest = rest.slice(1);
       abs += 1;
       continue;
@@ -862,7 +908,9 @@ const binaryFallback = (ctx, text, start) => {
   const make = (left, op, right, end) =>
     synthNode(
       ctx,
-      op === "||" || op === "&&" || op === "??" ? "LogicalExpression" : "BinaryExpression",
+      op === "||" || op === "&&" || op === "??"
+        ? "LogicalExpression"
+        : "BinaryExpression",
       { left, operator: op, right },
       left.start,
       end
@@ -870,7 +918,12 @@ const binaryFallback = (ctx, text, start) => {
   if (found.ops[0] === "**") {
     let acc = operands[operands.length - 1].node;
     for (let k = operands.length - 2; k >= 0; k--) {
-      acc = make(operands[k].node, "**", acc, operands[operands.length - 1].end);
+      acc = make(
+        operands[k].node,
+        "**",
+        acc,
+        operands[operands.length - 1].end
+      );
     }
     return acc;
   }
@@ -885,7 +938,11 @@ const binaryFallback = (ctx, text, start) => {
 const unaryFallback = (ctx, text, start) => {
   const m = /^(?:(typeof|void)(?![\w$])|([!\-+~]))\s*/.exec(text);
   if (!m || !text.slice(m[0].length).trim()) return null;
-  const argument = lowerAngular(ctx, text.slice(m[0].length), start + m[0].length);
+  const argument = lowerAngular(
+    ctx,
+    text.slice(m[0].length),
+    start + m[0].length
+  );
   return synthNode(
     ctx,
     "UnaryExpression",
@@ -920,7 +977,9 @@ const groupFallback = (ctx, text, start) => {
     if (isCalleeShaped(callee)) {
       base = synthNode(
         ctx,
-        optional || isOptionalChain(callee) ? "OptionalCallExpression" : "CallExpression",
+        optional || isOptionalChain(callee)
+          ? "OptionalCallExpression"
+          : "CallExpression",
         { callee, arguments: lowerElements(ctx, inner, innerStart), optional },
         start,
         start + group.close + 1
@@ -941,8 +1000,15 @@ const groupFallback = (ctx, text, start) => {
     if (isCalleeShaped(object)) {
       base = synthNode(
         ctx,
-        optional || isOptionalChain(object) ? "OptionalMemberExpression" : "MemberExpression",
-        { object, property: lowerAngular(ctx, inner, innerStart), computed: true, optional },
+        optional || isOptionalChain(object)
+          ? "OptionalMemberExpression"
+          : "MemberExpression",
+        {
+          object,
+          property: lowerAngular(ctx, inner, innerStart),
+          computed: true,
+          optional
+        },
         start,
         start + group.close + 1
       );
@@ -964,7 +1030,12 @@ const groupFallback = (ctx, text, start) => {
           return synthNode(
             ctx,
             "ObjectProperty",
-            { key, value: { ...key, loc: { ...key.loc } }, computed: false, shorthand: true },
+            {
+              key,
+              value: { ...key, loc: { ...key.loc } },
+              computed: false,
+              shorthand: true
+            },
             key.start,
             key.end
           );
@@ -974,7 +1045,11 @@ const groupFallback = (ctx, text, start) => {
         const key = computed
           ? lowerAngular(ctx, keyText.slice(1, -1), abs + keyLead + 1)
           : subExpression(ctx, keyText, abs + keyLead);
-        const value = lowerAngular(ctx, t.slice(colonAt + 1), abs + colonAt + 1);
+        const value = lowerAngular(
+          ctx,
+          t.slice(colonAt + 1),
+          abs + colonAt + 1
+        );
         return synthNode(
           ctx,
           "ObjectProperty",
@@ -983,7 +1058,13 @@ const groupFallback = (ctx, text, start) => {
           abs + t.length
         );
       });
-    base = synthNode(ctx, "ObjectExpression", { properties }, start, start + group.close + 1);
+    base = synthNode(
+      ctx,
+      "ObjectExpression",
+      { properties },
+      start,
+      start + group.close + 1
+    );
   }
   if (!base) return null;
   if (!suffix.trim()) return base;
@@ -1004,7 +1085,8 @@ const lowerNested = (ctx, text, start) => {
   start += lead;
   if (!text) return subExpression(ctx, text, start);
   const parsed = subExpression(ctx, text, start);
-  if (!isUnparsed(parsed)) return hasPipeChar(text) ? transformPipes(parsed) : parsed;
+  if (!isUnparsed(parsed))
+    return hasPipeChar(text) ? transformPipes(parsed) : parsed;
   if (ctx.depth >= MAX_LOWERING_DEPTH) return parsed;
   return (
     assignmentFallback(ctx, text, start) ??
@@ -1020,7 +1102,8 @@ const lowerNested = (ctx, text, start) => {
 const containsIdentifier = (text, name) => {
   let at = text.indexOf(name);
   while (at !== -1) {
-    if (!isIdentChar(text[at - 1]) && !isIdentChar(text[at + name.length])) return true;
+    if (!isIdentChar(text[at - 1]) && !isIdentChar(text[at + name.length]))
+      return true;
     at = text.indexOf(name, at + 1);
   }
   return false;
@@ -1028,13 +1111,16 @@ const containsIdentifier = (text, name) => {
 
 /** Replace the identifier `name` at `at` in the tree with `replacement`. */
 const substituteIdentifier = (node, name, at, replacement) => {
-  if (Array.isArray(node)) return node.map((n) => substituteIdentifier(n, name, at, replacement));
+  if (Array.isArray(node))
+    return node.map((n) => substituteIdentifier(n, name, at, replacement));
   if (!node || typeof node !== "object") return node;
-  if (node.type === "Identifier" && node.name === name && node.start === at) return replacement;
+  if (node.type === "Identifier" && node.name === name && node.start === at)
+    return replacement;
   for (const key of Object.keys(node)) {
     if (key === "loc" || key === "range" || key === "extra") continue;
     const v = node[key];
-    if (v && typeof v === "object") node[key] = substituteIdentifier(v, name, at, replacement);
+    if (v && typeof v === "object")
+      node[key] = substituteIdentifier(v, name, at, replacement);
   }
   return node;
 };
@@ -1068,7 +1154,11 @@ const lowerPipes = (ctx, text, start) => {
   const headRaw = text.slice(segments[0][0], segments[0][1]);
   const assign = findTopLevelAssignment(headRaw);
   if (assign && headRaw.slice(0, assign.index).trim()) {
-    const lhs = lowerAngular(ctx, headRaw.slice(0, assign.index), start + segments[0][0]);
+    const lhs = lowerAngular(
+      ctx,
+      headRaw.slice(0, assign.index),
+      start + segments[0][0]
+    );
     const rhsStart = segments[0][0] + assign.index + assign.op.length;
     const rhs = lowerAngular(ctx, text.slice(rhsStart), start + rhsStart);
     return synthNode(
@@ -1084,7 +1174,11 @@ const lowerPipes = (ctx, text, start) => {
   for (const [from, to] of segments.slice(1)) {
     const segText = text.slice(from, to);
     const parts = splitPipeArgs(segText);
-    const [name, nameAt] = trimmedSlice(text, from + parts[0][0], from + parts[0][1]);
+    const [name, nameAt] = trimmedSlice(
+      text,
+      from + parts[0][0],
+      from + parts[0][1]
+    );
     if (/^[A-Za-z_$][\w$]*$/.test(name)) {
       const args = parts
         .slice(1)
@@ -1095,7 +1189,12 @@ const lowerPipes = (ctx, text, start) => {
         ctx,
         "CallExpression",
         {
-          callee: identifier(ctx, name, start + nameAt, start + nameAt + name.length),
+          callee: identifier(
+            ctx,
+            name,
+            start + nameAt,
+            start + nameAt + name.length
+          ),
           arguments: [acc, ...args],
           optional: false
         },
@@ -1220,7 +1319,8 @@ const structuralExpression = (ctx, text, start, valueMap) => {
   const exprs = [];
   splitTopLevel(text, ";,").forEach(([from, to], index) => {
     let [seg, at] = trimmedSlice(text, from, to);
-    const letBinding = /^let\s+[A-Za-z_$][\w$]*\s*(?:=\s*[A-Za-z_$][\w$.]*\s*)?/.exec(seg);
+    const letBinding =
+      /^let\s+[A-Za-z_$][\w$]*\s*(?:=\s*[A-Za-z_$][\w$.]*\s*)?/.exec(seg);
     if (letBinding) {
       seg = seg.slice(letBinding[0].length);
       at += letBinding[0].length;
@@ -1274,7 +1374,13 @@ const attrSpans = (attr) => {
 };
 
 const jsxName = (ctx, name, attr) =>
-  synthNode(ctx, "JSXIdentifier", { name }, attr.nameStart, attr.nameStart + attr.name.length);
+  synthNode(
+    ctx,
+    "JSXIdentifier",
+    { name },
+    attr.nameStart,
+    attr.nameStart + attr.name.length
+  );
 
 const jsxAttribute = (ctx, name, valueExpr, attr) => {
   const spans = attrSpans(attr);
@@ -1321,7 +1427,13 @@ const jsxElement = (ctx, tag, attributes, start, end) => {
     ctx,
     "JSXOpeningElement",
     {
-      name: synthNode(ctx, "JSXIdentifier", { name: tag }, start + 1, start + 1 + tag.length),
+      name: synthNode(
+        ctx,
+        "JSXIdentifier",
+        { name: tag },
+        start + 1,
+        start + 1 + tag.length
+      ),
       attributes,
       selfClosing: true
     },
@@ -1343,7 +1455,16 @@ const isBindingAttr = (name) =>
 
 // Document-structure and raw-text tags are never emitted for their presence
 // alone (a script's own tag is not a component rendering).
-const NEVER_EMIT = new Set(["script", "style", "meta", "link", "title", "base", "head", "html"]);
+const NEVER_EMIT = new Set([
+  "script",
+  "style",
+  "meta",
+  "link",
+  "title",
+  "base",
+  "head",
+  "html"
+]);
 // Hyphenated names that HTML reserves for SVG and MathML, not custom elements.
 const NOT_CUSTOM_ELEMENTS = new Set([
   "annotation-xml",
@@ -1365,7 +1486,8 @@ export const parseHtmlFile = (file, code, options) => {
   const ctx = { file, starts, options, depth: 0 };
   const tags = scanStartTags(code);
   // a plain page, custom elements and all, yields no AST
-  if (!tags.some((t) => t.attrs.some((a) => isBindingAttr(a.name)))) return null;
+  if (!tags.some((t) => t.attrs.some((a) => isBindingAttr(a.name))))
+    return null;
 
   const statements = [];
   const jsxElements = [];
@@ -1380,40 +1502,62 @@ export const parseHtmlFile = (file, code, options) => {
         const value = attr.value.trim();
         if (value.startsWith("{")) {
           // inline state object: one variable per property, at its own offsets
-          const obj = subExpression(ctx, attr.value, attr.valueStart, attr.valueMap);
+          const obj = subExpression(
+            ctx,
+            attr.value,
+            attr.valueStart,
+            attr.valueMap
+          );
           if (obj.type === "ObjectExpression") {
             for (const prop of obj.properties) {
               if (prop.type !== "ObjectProperty") continue;
               const key =
-                prop.key.type === "Identifier" ? prop.key.name : prop.key.extra?.rawValue;
+                prop.key.type === "Identifier"
+                  ? prop.key.name
+                  : prop.key.extra?.rawValue;
               if (!key) continue;
               const id =
                 prop.key.type === "Identifier"
                   ? identifier(ctx, key, prop.key.start, prop.key.end)
                   : identifier(ctx, key, prop.key.start, prop.key.start);
-              statements.push(varDeclaration(ctx, id, prop.value, prop.start, prop.end));
+              statements.push(
+                varDeclaration(ctx, id, prop.value, prop.start, prop.end)
+              );
             }
           }
         } else if (/^[A-Za-z_$][\w$]*$/.test(value)) {
           // the callee's raw span (an entity may spell the name)
-          const rawOf = (i) => attr.valueStart + (attr.valueMap ? attr.valueMap[i] : i);
+          const rawOf = (i) =>
+            attr.valueStart + (attr.valueMap ? attr.valueMap[i] : i);
           const from = rawOf(lead);
           const to = rawOf(lead + value.length);
           const call = synthNode(
             ctx,
             "CallExpression",
-            { callee: identifier(ctx, value, from, to), arguments: [], optional: false },
+            {
+              callee: identifier(ctx, value, from, to),
+              arguments: [],
+              optional: false
+            },
             from,
             to
           );
           // the `<name>_data` variable is synthetic: a zero-width name at the callee
           statements.push(
-            varDeclaration(ctx, identifier(ctx, `${value}_data`, from, from), call, from, to)
+            varDeclaration(
+              ctx,
+              identifier(ctx, `${value}_data`, from, from),
+              call,
+              from,
+              to
+            )
           );
           namedScopes.push({ offset: from, name: value });
         }
       } else if (STMT_DIRECTIVES.has(attr.name)) {
-        statements.push(...subStatements(ctx, attr.value, attr.valueStart, attr.valueMap));
+        statements.push(
+          ...subStatements(ctx, attr.value, attr.valueStart, attr.valueMap)
+        );
       }
     }
 
@@ -1430,9 +1574,17 @@ export const parseHtmlFile = (file, code, options) => {
         attrName = name.slice("x-bind:".length);
       } else if (name.startsWith(":")) {
         attrName = name.slice(1);
-      } else if (name === "x-text" || name === "x-model" || name === "x-show" || name === "x-for") {
+      } else if (
+        name === "x-text" ||
+        name === "x-model" ||
+        name === "x-show" ||
+        name === "x-for"
+      ) {
         attrName = name;
-      } else if (name.startsWith("x-on:") || (name.startsWith("@") && name.length > 1)) {
+      } else if (
+        name.startsWith("x-on:") ||
+        (name.startsWith("@") && name.length > 1)
+      ) {
         // Alpine event handlers (`@click` is `x-on:click`): plain-JS statements
         attrName = name;
         kind = "alpine-event";
@@ -1463,7 +1615,12 @@ export const parseHtmlFile = (file, code, options) => {
       let expr;
       try {
         if (kind === "angular") {
-          expr = pipeExpression(ctx, attr.value, attr.valueStart, attr.valueMap);
+          expr = pipeExpression(
+            ctx,
+            attr.value,
+            attr.valueStart,
+            attr.valueMap
+          );
         } else if (kind === "angular-event" || kind === "alpine-event") {
           expr = eventExpression(
             ctx,
@@ -1473,7 +1630,12 @@ export const parseHtmlFile = (file, code, options) => {
             kind === "angular-event"
           );
         } else if (kind === "structural") {
-          expr = structuralExpression(ctx, attr.value, attr.valueStart, attr.valueMap);
+          expr = structuralExpression(
+            ctx,
+            attr.value,
+            attr.valueStart,
+            attr.valueMap
+          );
         } else {
           expr = subExpression(ctx, attr.value, attr.valueStart, attr.valueMap);
         }
@@ -1490,7 +1652,8 @@ export const parseHtmlFile = (file, code, options) => {
         !isUnparsed(expr) &&
         !statements.some(
           (s) =>
-            s.type === "VariableDeclaration" && s.declarations.some((d) => d.id.name === expr.name)
+            s.type === "VariableDeclaration" &&
+            s.declarations.some((d) => d.id.name === expr.name)
         )
       ) {
         let scope = null;
@@ -1502,7 +1665,12 @@ export const parseHtmlFile = (file, code, options) => {
             ctx,
             "MemberExpression",
             {
-              object: identifier(ctx, `${scope.name}_data`, expr.start, expr.start),
+              object: identifier(
+                ctx,
+                `${scope.name}_data`,
+                expr.start,
+                expr.start
+              ),
               property: identifier(ctx, expr.name, expr.start, expr.end),
               computed: false,
               optional: false
@@ -1520,7 +1688,10 @@ export const parseHtmlFile = (file, code, options) => {
     // (a component no binding computes on still renders), but document-structure tags
     // never do.
     const custom = lowerTag.includes("-") && !NOT_CUSTOM_ELEMENTS.has(lowerTag);
-    if (bound || (!NEVER_EMIT.has(lowerTag) && (jsxAttrs.length > 0 || custom))) {
+    if (
+      bound ||
+      (!NEVER_EMIT.has(lowerTag) && (jsxAttrs.length > 0 || custom))
+    ) {
       jsxElements.push(jsxElement(ctx, tag.name, jsxAttrs, tag.start, tag.end));
     }
   }
@@ -1541,14 +1712,26 @@ export const parseHtmlFile = (file, code, options) => {
           first.start,
           first.start + 1
         ),
-        closingFragment: synthNode(ctx, "JSXClosingFragment", {}, last.end - 1, last.end),
+        closingFragment: synthNode(
+          ctx,
+          "JSXClosingFragment",
+          {},
+          last.end - 1,
+          last.end
+        ),
         children: jsxElements
       },
       first.start,
       last.end
     );
     statements.push(
-      synthNode(ctx, "ExpressionStatement", { expression: fragment }, first.start, last.end)
+      synthNode(
+        ctx,
+        "ExpressionStatement",
+        { expression: fragment },
+        first.start,
+        last.end
+      )
     );
   }
 
