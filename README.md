@@ -45,7 +45,7 @@ Native type maps are the default. With `ASTGEN_TYPES` unset, astgen runs `parsa`
 and TypeScript 6 when it does not. Set `ASTGEN_TYPES=ts6` to keep 1.x's type strings on every
 machine. TypeScript 7 prints some types differently, for example union and object member order and
 the source's quote style in literal types; the [astgen guide](docs/ASTGEN.md) lists every
-difference. `ASTGEN_VERSION` moved to 4.7.2, so caches keyed on it, such as chen's parse cache, are
+difference. `ASTGEN_VERSION` moved to 4.8.0, so caches keyed on it, such as chen's parse cache, are
 rebuilt once.
 
 Each run with types on appends a record to `astgen_manifest.jsonl` in the output directory with
@@ -57,7 +57,7 @@ affect runs with `-i .`.
 ## Documentation
 
 The full documentation is at [appthreat.github.io/atom-parsetools](https://appthreat.github.io/atom-parsetools/):
-a guide per tool, the output formats, the environment variables, packaging notes and ten tutorials.
+a guide per tool, the output formats, the environment variables, packaging notes and thirteen tutorials.
 The pages are rendered from the [`docs`](docs/) directory.
 
 ## Runtimes

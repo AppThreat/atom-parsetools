@@ -4,6 +4,26 @@ Every release lists what changed and, under "Breaking changes", what a consumer 
 (chen, atom, cdxgen, or a script of your own) has to change. Releases before 2.0.0 are described on
 the GitHub releases page.
 
+## 2.0.7
+
+The documentation catches up with the 2.0 series. The pages now describe `parsa` as the type engine
+and the `astgen_manifest.jsonl` record that names what ran, and LESSON2 no longer claims that
+TypeScript 7 lacks the API the type maps need. The astgen guide covers the Ember and HTML
+templates the discovery lists already carried, ENV.md lists `ASTGEN_IGNORE_FILE_PATTERN` and
+`ASTGEN_INCLUDE_MINIFIED`, TESTING.md's suite map matches the regression chain `npm test` runs,
+and the scalasem pages describe the TASTy inspector and SemanticDB pipeline instead of the
+retired `scalac -print-tasty` one. Three tutorials join the set: native type maps with the
+manifest and the `.typespans` join, the HTML template reader with a real Alpine and Angular page,
+and Astro with the Ember rewritten-source invariant.
+
+No shipped code changes: the binaries, the parsers and the emitted JSON are identical to 2.0.6.
+The version moves because 2.0.6 is already on the registry and the CI build job's publish dry run
+validates the version against it, so every pull request build failed until the version moved.
+
+### Breaking changes
+
+None.
+
 ## 2.0.6
 
 astgen reads `.html` templates (Alpine pages and Angular component templates) the way a browser

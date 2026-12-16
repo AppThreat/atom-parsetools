@@ -81,7 +81,7 @@ Every match prints the checker's inferred or declared type for that exact node. 
 
 Type generation builds a real TypeScript program over your project, not a per-file approximation. If a `tsconfig.json` or `jsconfig.json` exists at or above the source root, it shapes the program, and its root file names expand the parse set, so files reachable only through the config are parsed too. In `shapes.ts`, the return type of `makePoint` was inferred structurally, `{ x: number; y: number; }`, which no regex or per-file parse would produce.
 
-The engine is `@typescript/typescript6`, the TS 6 compiler. TypeScript 7 (the Go port) currently lacks the programmatic API this requires, which is why the dependency looks one major behind: it is the officially supported bridge, and it keeps AST shapes and inference identical to TS 6.
+Since 2.0.0 the engine is `parsa`, the native binary built from TypeScript 7, run once for the whole project; astgen finds it next to itself, in the `@appthreat/parsa-<os>-<cpu>` platform package a plain `npm install` brings, or on the `PATH`. TypeScript 7 prints some types differently from TypeScript 6 (union and object member order, the source's quote style in literal types), and both are checker-quality. Set `ASTGEN_TYPES=ts6` to run the TypeScript 6 compiler in-process instead, on a machine without the binary or to keep 1.x's type strings byte for byte. Every run appends the engine it used to `astgen_manifest.jsonl` in the output directory, and every `.typemap` line for a native run may carry `.typespans`, the narrower start:end extents to use where a line-level match is ambiguous. Lesson 11 walks the two engines and the manifest.
 
 ## Workers and the one caveat
 

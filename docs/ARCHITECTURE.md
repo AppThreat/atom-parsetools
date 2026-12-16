@@ -7,16 +7,16 @@ This page shows how the four commands relate to each other, to the parsers they 
 ```mermaid
 flowchart LR
     subgraph sources["Source tree"]
-        JS["js, ts, jsx, tsx,\nvue, svelte"]
+        JS["js, ts, jsx, tsx,\nvue, svelte, astro, html,\nhbs, gjs, gts, ejs"]
         PHP["php"]
         RB["ruby"]
         SC["scala"]
     end
     subgraph parsetools["atom-parsetools"]
-        astgen["astgen\nBabel 8 + hermes +\ntypescript6 checker"]
-        phpastgen["phpastgen\nnikic/php-parser 5.9.0\n(vendored)"]
+        astgen["astgen\nBabel 8 + hermes +\nparsa (TypeScript 7) for\ntype maps; TS6 with\nASTGEN_TYPES=ts6"]
+        phpastgen["phpastgen\nnikic/php-parser 5.10.0\n(vendored)"]
         rbastgen["rbastgen\nruby_ast_gen 2.1.0\n(vendored bundle)"]
-        scalasem["scalasem\nscalac -print-tasty"]
+        scalasem["scalasem\nTASTy inspector +\nSemanticDB"]
     end
     subgraph output["JSON output"]
         ASTJSON["*.json\nper-file AST"]
@@ -64,10 +64,11 @@ All four commands follow the same three-layer shape.
                            v
   +---------------------------------------------------+
   |  parser engine                                     |
-  |  Babel / hermes / typescript6        (in-process)  |
+  |  Babel / hermes (in-process); parsa     |
+  |  or TS6 for type maps                   |
   |  nikic/php-parser                    (php subprocess)
   |  ruby_ast_gen + prism or parser      (ruby subprocess)
-  |  scalac -print-tasty                 (scalac subprocess)
+  |  TASTy inspector + SemanticDB        (build tool subprocess)
   +------------------------+--------------------------+
                            |
                            v
@@ -78,7 +79,7 @@ All four commands follow the same three-layer shape.
   +---------------------------------------------------+
 ```
 
-The wrapper layer is where the environment variables live: runtime detection (`ATOM_RUBY_HOME`, `PHP_CMD`, `SCALAC_CMD`), overrides for unreleased engines (`RUBY_ASTGEN_BIN`, `PHP_PARSER_BIN`), timeouts, and working directory. The engine layer is wrapped, never linked: PHP parsing shells out to the vendored `php-parse` under `php`, Ruby parsing shells out to the vendored gem, and only the JavaScript stack runs in-process, because it is JavaScript.
+The wrapper layer is where the environment variables live: runtime detection (`ATOM_RUBY_HOME`, `PHP_CMD`), overrides for unreleased engines (`RUBY_ASTGEN_BIN`, `PHP_PARSER_BIN`), timeouts, and working directory. The engine layer is wrapped, never linked: PHP parsing shells out to the vendored `php-parse` under `php`, Ruby parsing shells out to the vendored gem, and only the JavaScript stack runs in-process, because it is JavaScript.
 
 That choice has consequences worth knowing. Shelling out isolates each parse behind a process boundary, so a crashing engine cannot take the wrapper down, and the worker pool is just a bounded set of subprocesses (10 by default in both batch tools). Running Babel in-process is what makes astgen's per-file cost small enough that its pipeline is a file loop with a `gc()` every `ASTGEN_CONCURRENCY` files.
 
@@ -93,7 +94,7 @@ The same idea appears as provenance fields in the other tools: phpastgen and rba
 
 ## Discovery as a shared concern
 
-What counts as a source file is decided per tool, but with one philosophy: match what a real project contains, not what a spec says it should. astgen accepts `vue`, `svelte`, `xsjs`, and `ejs` alongside the standard extensions and excludes tests by default. phpastgen sniffs extensionless files for `<?php`. rbastgen matches `Rakefile`, `Gemfile`, and `.rake` by basename. scalasem starts from what the compiler actually produced (`.tasty`), falling back to compiling the project.
+What counts as a source file is decided per tool, but with one philosophy: match what a real project contains, not what a spec says it should. astgen accepts `vue`, `svelte`, `astro`, `html`, `hbs`, `gjs`, `gts`, `xsjs`, and `ejs` alongside the standard extensions and excludes tests by default. phpastgen sniffs extensionless files for `<?php`. rbastgen matches `Rakefile`, `Gemfile`, and `.rake` by basename. scalasem starts from what the compiler actually produced (`.tasty`), falling back to compiling the project.
 
 ## Where packaging happens
 

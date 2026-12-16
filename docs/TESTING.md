@@ -5,13 +5,21 @@ The test suite is organized so that every behavioral claim the docs make has a s
 ## Running the suites
 
 ```shell
-npm test                # astgen: type, JSON, Vue, Svelte, shape-snapshot,
-                        # evaluation
+npm test                # the whole astgen regression chain: type maps, JSON
+                        # shape, Vue, Svelte, Astro, HTML, Ember, import phases,
+                        # query-suffixed imports, ts71, node types, auto
+                        # accessors, oversized and recursive types, typemap diff,
+                        # native types, hostile inputs, ts6 budgets, nested
+                        # configs, recovered syntax, ignored dirs, shape
+                        # snapshot, evaluation, program lookup and links, then
+                        # the SBOM script tests (test:sbom)
 npm run test:svelte     # astgen: Svelte offset/template/typemap regression
 npm run test:php        # phpastgen: CLI, parser-info, discovery, provenance,
                         # framework facts, legacy, concurrency, regression,
                         # contract snapshot, property-based tests
-npm run test:scala     # scalasem: engine over recorded inspector output
+npm run test:scala     # scalasem: derivation, semanticdb, report schema,
+                        # toolchain, cli, hygiene, timeout and accuracy units,
+                        # over recorded inspector output
 npm run test:ruby       # rbastgen: end-to-end against test-fixtures/projects/ruby-parsing
 bash build.sh --ruby-only && npm run test:ruby   # full local Ruby workflow
 npm run test:scala:jvm # scalasem: the helper on a JVM, opt in: it needs a JDK and a
@@ -68,7 +76,7 @@ The script builds the project with sbt unless `--no-build` is given (the sbt bui
 - **Library usage** is read from the class files themselves: a constant pool reader collects the classes every compiled class file names, they are mapped to the jars of the module's classpath through the jars' zip central directories, and that set is compared against the types, owners and symbols the report names. A library the class files use but the report never mentions is a miss; one the report names without a class file reference lands in a review list. Inline methods and constants folded at compile time make the class files an imperfect ground truth, which is why the review list is not a failure. The project's own upstream modules are not libraries and stay out of the scoring.
 - **Call sites** are spot checked: a sample of the reported calls is checked for the called name appearing on the reported line of the source file.
 
-The numbers, the commit of the project and the scalasem version go to the `--out` JSON file, and a summary goes to stdout. With `--baseline`, the file of an earlier run, every number is shown against that run and a regression — less coverage, fewer calls, a diagnostic that appears — is called out.
+The numbers, the commit of the project and the scalasem version go to the `--out` JSON file, and a summary goes to stdout. With `--baseline`, the file of an earlier run, every number is shown against that run and a regression (less coverage, fewer calls, a diagnostic that appears) is called out.
 
 ## What the tests assert
 
@@ -82,7 +90,15 @@ The astgen suite holds the line on output stability: a shape snapshot (`UPDATE_S
 
 ## Fixtures
 
-`test-fixtures/projects/` holds the language fixtures: `simple-js`, `typescript-parsing`, `vue-precision`, `svelte-precision`, `inference-edge-cases`, `type-inference-regression`, `advanced-patterns`, `complex-patterns`, `php-parsing`, `php-contract`, and `ruby-parsing`. They are chosen to be adversarial in the ways real code is: mixed syntax, deep nesting, broken encodings, deliberate parse failures. When a bug report includes a file that parses wrong, the fix usually starts by adding that file (reduced) to the matching fixture project.
+`test-fixtures/projects/` holds twenty-nine language fixtures, among them `simple-js`, `typescript-parsing`, `vue-precision`, `vue-modifiers`, `svelte-precision`, `astro-precision`, `html-templates`, `alpine-precision`, `angular-template`, `import-phases`, `import-query-regression`, `ts71`, `nested-configs`, `nested-budgets`, `node-builtins`, `oversized-types`, `recursive-payload`, `auto-accessors`, `config-options`, `ignored-dirs`, `solution-root`, `inference-edge-cases`, `type-inference-regression`, `advanced-patterns`, `complex-patterns`, `php-parsing`, `php-contract`, `ruby-parsing` and `scala`. They are chosen to be adversarial in the ways real code is: mixed syntax, deep nesting, broken encodings, deliberate parse failures. When a bug report includes a file that parses wrong, the fix usually starts by adding that file (reduced) to the matching fixture project.
+
+### Opt-in suites
+
+`npm run test:native` (the parsa script suite behind `parsa/scripts/test-native.sh`),
+`test:native-types` and `test:typemap-diff` exercise the native engine paths and need the
+`parsa` binary; `test:hostile` runs the hostile-input corpus end to end; `test:sbom` tests the
+SBOM annotation and pruning scripts and runs as part of `npm test`. CI sets
+`ASTGEN_NATIVE_REQUIRED=1` for the jobs that must not silently fall back to TypeScript 6.
 
 ## CI shape
 

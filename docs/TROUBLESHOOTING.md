@@ -4,7 +4,7 @@ Most failures fall into three groups: a runtime was not found, the output surpri
 
 ## A tool reports the language is missing
 
-`phpastgen` prints `PHP is not installed!`, `rbastgen` prints `Ruby is not installed!`, `scalasem` prints `Scala is not installed!`. For Ruby, the supported versions are 3.4.x and 4.0.x; either put such a `ruby` on the `PATH` or point `ATOM_RUBY_HOME` at the install directory. `RUBY_CMD` selects a different interpreter by name. For PHP, ensure `php` is on the `PATH` or set `PHP_CMD`. For Scala, both `scala` and `scalac` are needed (plus sbt or mill when compilation must run).
+`phpastgen` prints `PHP is not installed!`, `rbastgen` prints `Ruby is not installed!`. For Ruby, the supported versions are 3.4.x and 4.0.x; either put such a `ruby` on the `PATH` or point `ATOM_RUBY_HOME` at the install directory. `RUBY_CMD` selects a different interpreter by name. For PHP, ensure `php` is on the `PATH` or set `PHP_CMD`. `scalasem` never prints a language-missing message: it runs no compiler from the `PATH` at all. The build tool (sbt or mill, or Maven with the scala plugin) supplies the compiler; what scalasem needs on the machine is a JDK for its helper (`JAVA_HOME`), and the build tool's own diagnostics appear when the build itself fails.
 
 Note that `phpastgen --version` and `--parser-info` answer without a PHP runtime (the capability report prints `PHP is not installed` and exits non-zero), which is useful in capability probes.
 
@@ -12,13 +12,13 @@ Note that `phpastgen --version` and `--parser-info` answer without a PHP runtime
 
 Count first, then explain. Both batch tools write a manifest with `files_parsed`, `files_failed`, `files_skipped_nonphp`, `files_excluded`, and `truncated_files`; reconcile those against what you expected. The usual explanations, by tool:
 
-| Symptom                                                                  | Usual cause                                                                                                               |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| astgen: no test files parsed                                             | test files are excluded by default; `ASTGEN_INCLUDE_TEST_FILES=true`                                                      |
-| astgen: `node_modules` bundles missing                                   | bundles are opt-in; `ASTGEN_INCLUDE_NODE_MODULES_BUNDLES=true`                                                            |
-| phpastgen: `vendor/` or `tests/` absent                                  | the default `--exclude` regex; pass `-e NOMATCH` to disable                                                               |
-| rbastgen: `Gemfile`, `Rakefile` missing from a _different_ tool's output | basename-discovered DSL files are a rbastgen feature; check you ran rbastgen and that the manifest did not exclude them   |
-| scalasem: entries missing                                                | the helper or the build failed for that module; check the `diagnostics` array of the report, and stderr in the log       |
+| Symptom                                                                  | Usual cause                                                                                                             |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| astgen: no test files parsed                                             | test files are excluded by default; `ASTGEN_INCLUDE_TEST_FILES=true`                                                    |
+| astgen: `node_modules` bundles missing                                   | bundles are opt-in; `ASTGEN_INCLUDE_NODE_MODULES_BUNDLES=true`                                                          |
+| phpastgen: `vendor/` or `tests/` absent                                  | the default `--exclude` regex; pass `-e NOMATCH` to disable                                                             |
+| rbastgen: `Gemfile`, `Rakefile` missing from a _different_ tool's output | basename-discovered DSL files are a rbastgen feature; check you ran rbastgen and that the manifest did not exclude them |
+| scalasem: entries missing                                                | the helper or the build failed for that module; check the `diagnostics` array of the report, and stderr in the log      |
 
 ## A specific file produces no AST
 
@@ -28,7 +28,7 @@ Two file-level behaviors are sometimes mistaken for bugs. Non-UTF-8 sources are 
 
 ## A scalasem report covers fewer modules than the build has
 
-Read the `diagnostics` array of the report first; it names the module and the reason per case. A `helper-compile-failed` entry carries the Scala version and, when the compiler could not load a class, that class in `missingClass` — usually a runtime artifact of the compiler release that the local caches do not hold, which a run with installs allowed resolves through sbt. A `stale-output` entry says the module was read from its current output and an older output directory, built at another Scala version, was skipped; the report then describes the current build, not the older one. See [SCALASEM.md](SCALASEM.md) for the full diagnostics list.
+Read the `diagnostics` array of the report first; it names the module and the reason per case. A `helper-compile-failed` entry carries the Scala version and, when the compiler could not load a class, that class in `missingClass`, usually a runtime artifact of the compiler release that the local caches do not hold, which a run with installs allowed resolves through sbt. A `stale-output` entry says the module was read from its current output and an older output directory, built at another Scala version, was skipped; the report then describes the current build, not the older one. See [SCALASEM.md](SCALASEM.md) for the full diagnostics list.
 
 ## Output differs between machines
 
@@ -50,4 +50,4 @@ The message `Falling back to single-threaded type generation after worker failur
 
 Since 2.0.0 the default engine is `parsa` (TypeScript 7's checker), and TypeScript 6 is the fallback. Two machines with the same astgen version can therefore produce different type strings if only one of them has the binary. Do not guess from the output: read the last `{"kind":"types",...}` record of `astgen_manifest.jsonl` in the output directory. Its `engine` field says what ran, `requested` and `requestedBy` say what was asked for and whether the default or an explicit `ASTGEN_TYPES` asked, and `fallback_reason` says why the requested engine did not run. A run with `--no-tsTypes` writes no record. chen's jssrc2cpg reads the same record.
 
-To pin one engine, set `ASTGEN_TYPES=ts6` (or `native`) for the run. To see why `parsa` was not used, check the one-line message on stderr; `ASTGEN_NATIVE_BIN`, next to `astgen.js` and `PATH` are the places astgen looked, in that order, and a value of `ASTGEN_NATIVE_BIN` that is not a file is an error rather than a reason to keep searching.
+To pin one engine, set `ASTGEN_TYPES=ts6` (or `native`) for the run. To see why `parsa` was not used, check the one-line message on stderr; `ASTGEN_NATIVE_BIN`, next to `astgen.js`, the `@appthreat/parsa-<os>-<cpu>` platform package, and `PATH` are the places astgen looked, in that order, and a value of `ASTGEN_NATIVE_BIN` that is not a file is an error rather than a reason to keep searching.

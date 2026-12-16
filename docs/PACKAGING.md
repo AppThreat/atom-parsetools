@@ -10,7 +10,7 @@ build.sh [--php-only|--ruby-only] [--skip-smoke]
   plugins/
     bin/php-parse              binstub for the vendored parser
     composer.json, composer.lock, installed.php, autoload.php
-    nikic/                     nikic/php-parser 5.9.0 (tests and docs stripped)
+    nikic/                     nikic/php-parser 5.10.0 (tests and docs stripped)
     rubyastgen/
       bundle/ruby/<abi>/       pure-Ruby gems: ruby_ast_gen 2.1.0, parser, ...
       setup.sh

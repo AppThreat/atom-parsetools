@@ -26,3 +26,6 @@
 - [8. Scala semantic slices](LESSON8.md)
 - [9. Consuming AST output programmatically](LESSON9.md)
 - [10. Building and verifying a release](LESSON10.md)
+- [11. Native type maps: parsa and the manifest](LESSON11.md)
+- [12. HTML templates: Alpine and Angular](LESSON12.md)
+- [13. Astro and Ember](LESSON13.md)

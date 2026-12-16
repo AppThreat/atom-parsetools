@@ -2,32 +2,36 @@
 
 ## Learning Objective
 
-Run `scalasem` over a Play application, understand why it reads the compiler's TASTy output instead of parsing source, and read the tags and routes it extracts.
+Run `scalasem` over a Play application, understand why it reads the compiler's TASTy output and SemanticDB instead of parsing source, and read the facts, tags and routes it extracts.
 
 ## Pre-requisites
 
 ```text
-scala and scalac on the PATH
-sbt (or mill, for projects with a build.mill)
-a JDK suitable for the Scala 3 project you scan
+a JDK (JAVA_HOME), for scalasem's inspector helper
+a build tool run for the project: sbt, mill, or Maven with the scala plugin
+a Scala 3 project, or a Scala 2 project whose build can produce SemanticDB
 ```
+
+`scala` and `scalac` on the `PATH` are not needed: scalasem never runs a compiler from the `PATH`. The project's build tool supplies the compiler and the module inventory; when the build output already contains `.tasty` files or SemanticDB, no build tool runs at all.
 
 ## Why TASTy and not source
 
-Parsing Scala source with an external parser is a losing game: the language's grammar is entangled with its type system, macros, and given/using resolution. `scalasem` therefore asks the compiler itself. Scala 3 compilation emits `.tasty` files next to the class files, and `scalac -print-tasty` dumps them as readable text. The slice is then parsed out of that dump: literals from the Names section, referenced types from `Signature(...)` entries in the Trees section. What you get reflects what the compiler actually resolved, not what a foreign parser guessed.
+Parsing Scala source with an external parser is a losing game: the language's grammar is entangled with its type system, macros, and given/using resolution. `scalasem` therefore reads what the compiler itself wrote. Scala 3 compilation emits `.tasty` files next to the class files, and a small helper built on the TASTy Inspector API reads them: definitions, calls, references and constants per file, with the compiler version every TASTy header records resolved first. The debug printer behind `scalac -print-tasty` is never used: it crashes on TASTy newer than the compiler that reads it, and one crash would end the whole batch. Scala 2 writes class files only, so its facts come from SemanticDB, which the build is asked for without touching a build file. What you get reflects what the compiler actually resolved, not what a foreign parser guessed.
 
 ```text
   source (.scala)
        |
-       |  sbt compile  (skipped if .tasty already exists)
+       |  build tool  (skipped when .tasty / SemanticDB already exist)
        v
-  .tasty  ---- scalac -print-tasty ---->  printed dump
-       |                                     |
-       |                          Names section  -> literals
-       |                          Trees section  -> usedTypes, tags
-       |                          routes file    -> config.routes
+  .tasty ---------- TASTy inspector helper ----------+
+  .scala   ------ SemanticDB ------------------------+
+       |                                             |
+       |                          definitions -> per-file defs
+       |                          calls        -> calls with resolved targets
+       |                          references   -> references and constants
+       |                          routes file  -> config.routes
        v
-  slices.json
+  slices.json   (schema scalasem/2)
 ```
 
 ## Getting started
@@ -40,10 +44,10 @@ cd play-demo
 scalasem "$(pwd)" slices.json
 ```
 
-The tool logs the compile step (version selection from `build.sbt` or `SCALA_VERSION`, or the default `compile` command overridden by `SBT_COMPILE_COMMAND`), then the number of IR files obtained, and finally:
+The tool logs the build step (version selection from `build.sbt` or `SCALA_VERSION`, or the default `compile` command overridden by `SBT_COMPILE_COMMAND`), then the number of TASTy files read, and finally:
 
 ```text
-Slices file slices.json created successfully with N entries.
+Slices file slices.json created with N entries (X TASTy files read into Y sources).
 ```
 
 Inspect the shape:
@@ -54,13 +58,13 @@ import json
 s = json.load(open('slices.json'))
 print('config routes:', len(s.get('config', {}).get('routes', [])))
 for key in list(s)[1:4]:
-    print(key, '->', s[key]['tags'])
+    print(key, '->', s[key].get('tags', []))
 "
 ```
 
 ## Reading a slice
 
-Each entry holds four fields. `sourceFile` is where the entry's types came from. `usedTypes` lists the non-trivial signatures the code uses, with `scala.`, `java.`, and `javax.inject.` noise dropped, so `play.api.mvc.Request` survives while `java.lang.String` does not. `literals` collects the names in the Names section, which is why string constants that made it into the compiled program appear. `tags` is the framework knowledge, derived from those types:
+A v2 entry describes one source file. `definitions` lists what it declares, `calls` the calls with their resolved targets, `references` the references and constants it reads, and `module` and `platform` say which build module and platform the file belongs to. `factsSource` says where the facts came from (`tasty` or `semanticdb`), and `scope` the compiler scope that produced them. `tags` is the framework knowledge, derived from the types the compiler recorded:
 
 | Tag                | Triggered by                                                        |
 | ------------------ | ------------------------------------------------------------------- |
@@ -79,7 +83,7 @@ The reserved `config` entry holds the parsed Play `routes` file. Each verb line 
 
 ## Compile trouble
 
-The compile step is a real sbt build and fails the way sbt builds fail; its stderr is printed. Two knobs help in CI: `SCALA_VERSION` skips the `build.sbt` version detection (the tool prefixes the command with `++<version>`), and `ATOM_TIMEOUT` bounds each subprocess. If a slice entry is missing but compilation succeeded, check `ATOM_MAX_BUFFER` (default 100 MB): a class file whose printed dump exceeds the buffer fails silently into the log.
+The compile step is a real build-tool run and fails the way builds fail; its stderr is printed. Two knobs help in CI: `SCALA_VERSION` skips the `build.sbt` version detection (the tool prefixes the command with `++<version>`), and `ATOM_TIMEOUT` bounds each subprocess. When the build succeeded but a slice entry is missing, the run report says which files were skipped and why: `tasty-unreadable` (no inspector for that compiler version, the file falls back to SemanticDB), `semanticdb-unavailable` (no build tool, none cached), or `semanticdb-missing` (the build ran without the SemanticDB compiler plugin).
 
 ## Where to go next
 
