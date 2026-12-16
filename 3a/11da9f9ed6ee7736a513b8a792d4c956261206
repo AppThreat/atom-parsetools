@@ -1,0 +1,23 @@
+package.json
+  s_3a1c600159f7de::t_c75d083d8a76c4 3
+CHANGELOG.md
+  s_3a1c600159f7de::t_1d6c0fb7a43312 7-26
+package-lock.json
+  s_3a1c600159f7de::t_0624f40777de75 3,9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3a11da9f9ed6ee7736a513b8a792d4c956261206",
+  "prompts": {},
+  "sessions": {
+    "s_3a1c600159f7de": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "sess_2c2d26db-ffd1-4269-bc69-db64106d3d2f",
+        "model": "GLM-5.3"
+      },
+      "human_author": "Prabhu Subramanian <prabhu@appthreat.com>"
+    }
+  }
+}
