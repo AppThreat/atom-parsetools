@@ -1,0 +1,83 @@
+docs/LESSON13.md
+  s_3a1c600159f7de::t_11773936c26a31 1-59
+docs/LESSON12.md
+  s_3a1c600159f7de::t_9d17d62217e179 26
+  s_3a1c600159f7de::t_9810eb44477409 1-25,27-67
+docs/TROUBLESHOOTING.md
+  s_3a1c600159f7de::t_8dfef41ec16d43 7,53
+  s_3a1c600159f7de::t_9d17d62217e179 15-21
+  s_3a1c600159f7de::t_92a0d756600635 31
+docs/OUTPUT_FORMATS.md
+  s_3a1c600159f7de::t_64ed395dbdf735 104,162-176
+docs/ARCHITECTURE.md
+  s_3a1c600159f7de::t_a180e8b0a1ffbe 67-68,71
+  s_3a1c600159f7de::t_9a59f9bc518def 10,16-17,19,82,97
+docs/LESSON2.md
+  s_3a1c600159f7de::t_e15381a22cbec6 84
+docs/README.md
+  s_3a1c600159f7de::t_9d17d62217e179 7-8,10-12
+  s_3a1c600159f7de::t_062bb439697aef 9
+docs/LESSON9.md
+  s_3a1c600159f7de::t_7904c945b8d5ce 32
+  s_3a1c600159f7de::t_cab3a3fd15b4b2 33-35
+  s_3a1c600159f7de::t_92a0d756600635 47
+docs/TESTING.md
+  s_3a1c600159f7de::t_92a0d756600635 79
+  s_3a1c600159f7de::t_8e17002f9e56ad 8-15,20-22,93-101
+docs/PERFORMANCE.md
+  s_3a1c600159f7de::t_9d17d62217e179 28-32
+  s_3a1c600159f7de::t_90c733bac6e05f 16-17
+  s_3a1c600159f7de::t_e50eb2afe1f8d9 48
+docs/_coverpage.md
+  s_3a1c600159f7de::t_456ce097341fd9 38
+  s_3a1c600159f7de::t_062bb439697aef 13,16
+docs/LESSON4.md
+  s_3a1c600159f7de::t_68f0458b1a8518 21,52
+docs/PHPASTGEN.md
+  s_3a1c600159f7de::t_68f0458b1a8518 3,32
+  s_3a1c600159f7de::t_35d7507f55acea 51-52
+docs/ENV.md
+  s_3a1c600159f7de::t_9d17d62217e179 7-9,11-22,46-65
+docs/GETTING_STARTED.md
+  s_3a1c600159f7de::t_9d17d62217e179 9-14
+README.md
+  s_3a1c600159f7de::t_062bb439697aef 48
+  s_3a1c600159f7de::t_456ce097341fd9 60
+docs/ASTGEN.md
+  s_3a1c600159f7de::t_a180e8b0a1ffbe 85,237
+  s_3a1c600159f7de::t_9d17d62217e179 23-26,28,107,125-129,131-134,221-231
+docs/PACKAGING.md
+  s_3a1c600159f7de::t_68f0458b1a8518 13
+docs/LESSON8.md
+  s_3a1c600159f7de::t_79844cf0ca2117 5,10-12,15-16,19,24,26-32,34,47,50,61,67,86
+docs/LESSON11.md
+  s_3a1c600159f7de::t_9d17d62217e179 32,51-58
+  s_3a1c600159f7de::t_5ea0b68868a6ce 71-73,81-83
+  s_3a1c600159f7de::t_7dea6af8b56c2f 1-31,33-50,59-70,74-80,84-90
+docs/_sidebar.md
+  s_3a1c600159f7de::t_b7fc228e9549d4 29-31
+docs/LESSON1.md
+  s_3a1c600159f7de::t_92a0d756600635 77
+.prettierignore
+  s_3a1c600159f7de::t_6051a9cb0fdc54 1-7
+docs/SCALASEM.md
+  s_3a1c600159f7de::t_9d17d62217e179 348-356,358
+parsa/patches/README.md
+  s_3a1c600159f7de::t_9d17d62217e179 7-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1a4e6def926ad62551d584853642a55fedec226f",
+  "prompts": {},
+  "sessions": {
+    "s_3a1c600159f7de": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "sess_2c2d26db-ffd1-4269-bc69-db64106d3d2f",
+        "model": "GLM-5.3"
+      },
+      "human_author": "Prabhu Subramanian <prabhu@appthreat.com>"
+    }
+  }
+}
