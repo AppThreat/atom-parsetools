@@ -1,6 +1,6 @@
 # phpastgen: PHP
 
-`phpastgen` parses PHP source into AST JSON using a vendored copy of nikic/php-parser 5.9.0. It has two modes: batch mode, selected by `-i`, which walks a directory with a worker pool and writes one JSON file per PHP file plus run records; and a legacy passthrough, used when `-i` is absent, which forwards every argument to the vendored `php-parse` command unchanged.
+`phpastgen` parses PHP source into AST JSON using a vendored copy of nikic/php-parser 5.10.0. It has two modes: batch mode, selected by `-i`, which walks a directory with a worker pool and writes one JSON file per PHP file plus run records; and a legacy passthrough, used when `-i` is absent, which forwards every argument to the vendored `php-parse` command unchanged.
 
 ```text
 Usage: phpastgen [options] [-- <legacy php-parse args>]
@@ -29,7 +29,7 @@ The parser ships inside the package under `plugins/`, installed by Composer at b
 `--parser-info` reports the exact backend, which matters when comparing output across machines:
 
 ```text
-Parser backend: nikic/php-parser@5.9.0
+Parser backend: nikic/php-parser@5.10.0
 PHP version: 8.4.14
 Generator version: 2.1.0
 Supported target versions: 8.0, 8.1, 8.2, 8.3, 8.4, 8.5 (default)
@@ -47,6 +47,8 @@ Pin a grammar with `--target-version 8.1` (alias `--parser-target`) when reprodu
 Discovery recognizes the extensions `php`, `phtml`, `php3`, `php4`, `php5`, `phps`, and `inc`. Files with no recognized extension are sniffed: if the first 512 bytes contain `<?php` or `<?=`, the file is treated as PHP. This catches things like legacy `.lib` and template files that PHP projects accumulate.
 
 The directories `.git`, `.svn`, `.hg`, `vendor`, `node_modules`, `.idea`, and `.vscode` are skipped wholesale, matched as exact path components and never followed through symlinks. On top of that, the `--exclude` regex (default `^(tests?|vendor|Tests?)`) drops matching relative paths.
+
+Links follow the containment rule every tool here shares: the input path itself may be a symlink (a symlinked checkout or file) and is resolved before discovery, a link inside the tree is followed only while its target stays under the input, and a link that leaves the input, or dangles, or loops, is skipped. Each directory is read once, and a file reached through an in-tree link is listed once.
 
 `--include-vendor` parses the dependency trees, `vendor` and `node_modules`, too, and drops `vendor` from the default `--exclude`. Use it when the consumer follows calls and data into dependency code, as atom does: a dependency that was never parsed is a gap in every flow that passes through it. Version-control and editor directories stay skipped.
 

@@ -13,6 +13,8 @@ The one big lever is `ASTGEN_TYPE_WORKERS`. The checker is single-threaded, so a
 | Output is diffed, cached, or checksummed across machines         | leave `ASTGEN_TYPE_WORKERS` unset |
 | One-off analysis of a large project, output consumed immediately | `ASTGEN_TYPE_WORKERS=auto`        |
 
+With the default engine (`ASTGEN_TYPES` unset or `native`), the type phase is one `parsa` process for the whole project, and its knobs are different: `ASTGEN_NATIVE_MEMORY_MB` (default 6144) caps the binary's heap and sets `GOMEMLIMIT` with it; past the cap the remaining files are not typed and are reported in `astgen_manifest.jsonl`, so the run degrades to ASTs without types instead of failing. The TypeScript 6 path adds the per-file and per-program budgets below (`ASTGEN_TYPE_FILE_TIMEOUT_MS`, `ASTGEN_TYPE_PROGRAM_TIMEOUT_MS`), which stop one file's type collection and let the rest finish.
+
 `ASTGEN_CONCURRENCY` (default 10) bounds how many files the in-thread loop holds between `gc()` passes. Peak memory, not speed, is what it tunes: a lower value trades a little throughput for a flatter heap. If a container OOMs mid-run, this is the first knob to lower.
 
 Input volume is the other lever. Test files are excluded from type generation by default precisely because they are heavy and low-value; `ASTGEN_INCLUDE_TEST_FILES=true` restores them at a visible cost. `node_modules` is skipped entirely unless you opt into bundle entrypoints.
@@ -23,11 +25,11 @@ A worker that fails does not abort the run; astgen falls back to inline processi
 
 `.svelte` parsing adds a `svelte/compiler` segmentation pass plus one Babel sub-parse per template expression, on top of the normal parse. Measured over real corpora (parse-only, type generation off):
 
-| Corpus | `.svelte` files | wall time |
-| --- | --- | --- |
-| sveltejs/realworld (SvelteKit, runes) | 24 | ~0.2 s |
-| immich `web/` (large SvelteKit + TypeScript) | 417 | ~1.0 s |
-| pocketbase `ui/src` @ v0.22.21 (Svelte 4) | 128 | ~0.5 s |
+| Corpus                                       | `.svelte` files | wall time |
+| -------------------------------------------- | --------------- | --------- |
+| sveltejs/realworld (SvelteKit, runes)        | 24              | ~0.2 s    |
+| immich `web/` (large SvelteKit + TypeScript) | 417             | ~1.0 s    |
+| pocketbase `ui/src` @ v0.22.21 (Svelte 4)    | 128             | ~0.5 s    |
 
 Across these corpora roughly 12,000 template expressions are sub-parsed with zero failures; the sub-parse pass is a rounding error next to the TypeScript checker, which remains the dominant phase for Svelte projects exactly as for plain TypeScript. One caveat inherited from file discovery, not from Svelte support: directories named `docs` are skipped by default (see `ASTGEN_IGNORE_DIRS` in [Environment variables](ENV.md)), so Svelte files under a `docs/` directory are not parsed unless that default is overridden.
 
@@ -43,7 +45,7 @@ The gem side parallelizes with `--threads` worker threads (default 10) for direc
 
 ## scalasem
 
-scalasem's cost is dominated by the compile step it may run and by `scalac -print-tasty` per class file. `ATOM_MAX_BUFFER` (default 100 MB) must exceed the largest printed TASTy output or that file's dump fails; the symptom is a missing entry, with the stderr logged. Timeouts apply per subprocess (`ATOM_TIMEOUT`), so a slow compile can be bounded without bounding the whole run.
+scalasem's cost is dominated by the build-tool step it may run (a compile with SemanticDB enabled, or reading the previous build's output) and by reading each `.tasty` file through the TASTy inspector helper, which scalasem compiles once per resolved compiler version and then reuses. There is no per-class-file printer and no buffer knob: the debug printer behind `scalac -print-tasty` is never invoked, so nothing can fail for output-size reasons, and a TASTy the inspector cannot read falls back to that file's SemanticDB facts. Timeouts apply per subprocess (`ATOM_TIMEOUT`), so a slow compile can be bounded without bounding the whole run. The caps that remain are the `SCALASEM_MAX_*` variables (files, facts and output size), which fail loudly with a diagnostic naming the limit.
 
 ## Timeouts everywhere
 

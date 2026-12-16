@@ -20,12 +20,12 @@ Options:
 
 Three parsers sit behind one entry point, each covering what the others miss.
 
-| Parser                    | Role                                                                                          |
-| ------------------------- | --------------------------------------------------------------------------------------------- |
-| `@babel/parser` 8         | Primary. Parses modern ECMAScript, TypeScript, and JSX with error recovery.                   |
-| `hermes-parser`           | Flow. Used first when the project type is `flow`, and as the last resort for everything else. |
+| Parser                    | Role                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------- |
+| `@babel/parser` 8         | Primary. Parses modern ECMAScript, TypeScript, and JSX with error recovery.                       |
+| `hermes-parser`           | Flow. Used first when the project type is `flow`, and as the last resort for everything else.     |
 | `parsa`                   | Not a parser but the checker. Writes the type map when `--tsTypes` is on and the binary is found. |
-| `@typescript/typescript6` | The fallback checker, used in this process when `parsa` is missing or fails.                 |
+| `@typescript/typescript6` | The fallback checker, used in this process when `parsa` is missing or fails.                      |
 
 Type maps come from TypeScript 7's checker (the Go port, through `parsa`) when the binary is found, and from `@typescript/typescript6` in this process when it is not. AST shapes are Babel's either way; only the type strings differ between the two engines (see below).
 
@@ -82,7 +82,7 @@ When `-t flow` is given, the first two Flow-flavored attempts are promoted to th
 
 ## File discovery
 
-Discovery accepts `js`, `jsx`, `cjs`, `mjs`, `ts`, `tsx`, `mts`, `cts`, `vue`, `svelte`, `astro`, `html`, `xsjs`, `xsjslib`, and `ejs`, recursively. Three categories are excluded by default.
+Discovery accepts `js`, `jsx`, `cjs`, `mjs`, `ts`, `tsx`, `mts`, `cts`, `vue`, `svelte`, `astro`, `html`, `hbs`, `gjs`, `gts`, `xsjs`, `xsjslib`, and `ejs`, recursively. Three categories are excluded by default.
 
 Test files are skipped because they are typically the heaviest, lowest-value input for type generation: each is often a full twin of a source module wrapped in test scaffolding. The pattern covers `*.poku.js`, `*.test.*`, `*.spec.*`, `*.e2e.*`, `*.integration.*`, `*.it.*`, and the `__tests__/` and `__mocks__/` directories. Set `ASTGEN_INCLUDE_TEST_FILES=true` to restore them.
 
@@ -104,7 +104,7 @@ Type generation over Vue files uses a virtual source: the component code is mask
 
 ## Svelte
 
-`.svelte` files get first-class support built on `svelte/compiler` (the `svelte` npm dependency, pinned to an exact version so the AST shape cannot drift under us). The Svelte compiler is used purely as a *segmenter* - its modern-mode parse returns a tree whose every node carries an absolute byte range into the original file - and the emitted output is 100% stock Babel AST:
+`.svelte` files get first-class support built on `svelte/compiler` (the `svelte` npm dependency, pinned to an exact version so the AST shape cannot drift under us). The Svelte compiler is used purely as a _segmenter_ - its modern-mode parse returns a tree whose every node carries an absolute byte range into the original file - and the emitted output is 100% stock Babel AST:
 
 1. **Scripts.** A buffer the same length as the file, with everything outside the `<script>` bodies blanked to spaces (newlines preserved), is handed to Babel in one parse. Nothing moves, so the resulting statement offsets are already absolute. The instance and `module` scripts flatten into one `Program`.
 2. **Template.** The template tree is re-emitted as standard Babel JSX nodes: elements (including `svelte:*` specials and components) become `JSXElement`, text becomes `JSXText`, and every `{...}` tag becomes a `JSXExpressionContainer`. `{#if}`/`{:else if}`/`{:else}` becomes a `ConditionalExpression` chain, `{#each xs as x, i (k)}` becomes `xs.map((x, i) => ...)`, `{#await p}` becomes `p.then(onFulfilled, onRejected)`, and `{#snippet name(params)}` becomes `name = (params) => ...`. Directives map onto Babel's native namespaced attribute form (`on:click={h}` is a `JSXAttribute` whose name is the `JSXNamespacedName` `on:click`), so a directive's `[start, end)` range slices to its exact source text. Mixed text/interpolation attribute values (`class="a {b} c"`) become a `JSXExpressionContainer` over the whole quoted value wrapping a `TemplateLiteral`, with empty zero-width quasis inserted where two interpolations are adjacent.
@@ -122,16 +122,16 @@ Svelte 4 (legacy, non-runes) components are fully covered - the Svelte 5 parser 
 
 The mapping is deliberately lossy in places; these are documented trade-offs, not bugs:
 
-| Loss | Consequence |
-| --- | --- |
-| `{@const}` becomes an assignment, not a declaration | the binding looks like an implicit global downstream |
-| `{#each}` `{:else}` is a sibling fragment, not a conditional branch | fallback DOM is unconditionally reachable in the CPG |
-| `{#await}` pending children are emitted as siblings | same |
+| Loss                                                                                   | Consequence                                                     |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `{@const}` becomes an assignment, not a declaration                                    | the binding looks like an implicit global downstream            |
+| `{#each}` `{:else}` is a sibling fragment, not a conditional branch                    | fallback DOM is unconditionally reachable in the CPG            |
+| `{#await}` pending children are emitted as siblings                                    | same                                                            |
 | a `{#snippet}` name binding is an assignment whose source text starts with `{#snippet` | closure-naming passes that match on `const ` will not rename it |
-| HTML comments are dropped | no comment nodes for them |
-| `<style>` blocks are dropped | no CSS analysis |
-| template expressions have no typemap entries | type recovery falls back to inference (same gap as Vue) |
-| the two `<script>` blocks flatten into one `Program` | module-vs-instance scope distinction is lost |
+| HTML comments are dropped                                                              | no comment nodes for them                                       |
+| `<style>` blocks are dropped                                                           | no CSS analysis                                                 |
+| template expressions have no typemap entries                                           | type recovery falls back to inference (same gap as Vue)         |
+| the two `<script>` blocks flatten into one `Program`                                   | module-vs-instance scope distinction is lost                    |
 
 ## Astro
 
@@ -218,19 +218,20 @@ Every run with `--tsTypes` on appends one record to `astgen_manifest.jsonl` in t
 
 ## Environment variables
 
-| Variable                              | Default   | Purpose                                                                                |
-| ------------------------------------- | --------- | -------------------------------------------------------------------------------------- |
-| `ASTGEN_TYPE_WORKERS`                 | `1` (off) | Worker threads for the type-generation phase, or `auto` to derive from available CPUs. |
-| `ASTGEN_TYPES`                         | `native`  | Which engine writes the `.typemap` files: `native` (the `parsa` binary, run once for the project) or `ts6` (TypeScript 6, in this process). Unset or empty means `native`; an unknown value warns and means `ts6`. |
-| `ASTGEN_NATIVE_BIN`                   | unset     | Path of the native binary; otherwise next to `astgen.js`, then the platform package, then `PATH`. |
-| `ASTGEN_INCLUDE_TEST_FILES`           | `false`   | When `true`, include test files in AST and type generation.                            |
-| `ASTGEN_CONCURRENCY`                  | `10`      | Chunk size for the in-thread file loop; bounds peak memory between `gc()` passes.      |
-| `ASTGEN_INCLUDE_NODE_MODULES_BUNDLES` | `false`   | When `true`, parse bundled entrypoints inside `node_modules`.                          |
-| `ASTGEN_INCLUDE_MINIFIED`             | `false`   | When `true`, parse minified files (`*.min.js`) in the project's own tree.              |
-| `ASTGEN_IGNORE_DIRS`                  | unset     | Directories to ignore; setting it without `node_modules` also enables bundle parsing.  |
+| Variable                              | Default   | Purpose                                                                                                                                                                                                            |
+| ------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ASTGEN_TYPE_WORKERS`                 | `1` (off) | Worker threads for the type-generation phase, or `auto` to derive from available CPUs.                                                                                                                             |
+| `ASTGEN_TYPES`                        | `native`  | Which engine writes the `.typemap` files: `native` (the `parsa` binary, run once for the project) or `ts6` (TypeScript 6, in this process). Unset or empty means `native`; an unknown value warns and means `ts6`. |
+| `ASTGEN_NATIVE_BIN`                   | unset     | Path of the native binary; otherwise next to `astgen.js`, then the platform package, then `PATH`.                                                                                                                  |
+| `ASTGEN_INCLUDE_TEST_FILES`           | `false`   | When `true`, include test files in AST and type generation.                                                                                                                                                        |
+| `ASTGEN_CONCURRENCY`                  | `10`      | Chunk size for the in-thread file loop; bounds peak memory between `gc()` passes.                                                                                                                                  |
+| `ASTGEN_INCLUDE_NODE_MODULES_BUNDLES` | `false`   | When `true`, parse bundled entrypoints inside `node_modules`.                                                                                                                                                      |
+| `ASTGEN_INCLUDE_MINIFIED`             | `false`   | When `true`, parse minified files (`*.min.js`) in the project's own tree.                                                                                                                                          |
+| `ASTGEN_IGNORE_DIRS`                  | unset     | Directories to ignore; setting it without `node_modules` also enables bundle parsing.                                                                                                                              |
+| `ASTGEN_IGNORE_FILE_PATTERN`          | unset     | Regex of file names to exclude from parsing and from the tsconfig program, on both engines.                                                                                                                        |
 
 ## Output and the version contract
 
 Each source file becomes `<output>/<relative-path>.json` with the shape `{"fullName", "relativeName", "ast"}`, and each type-mapped file also gets `<relative-path>.typemap`. See [Output Formats](OUTPUT_FORMATS.md).
 
-`astgen --version` prints the AST format version (currently 4.7.2). It is not decorative: downstream frontends such as chen's `jssrc2cpg` fold it into their parse-cache fingerprint, so it must be bumped whenever the emitted AST or type shape changes. A stale version number means stale cached parses get silently reused, which is the one bug this contract exists to prevent.
+`astgen --version` prints the AST format version (currently 4.8.0). It is not decorative: downstream frontends such as chen's `jssrc2cpg` fold it into their parse-cache fingerprint, so it must be bumped whenever the emitted AST or type shape changes. A stale version number means stale cached parses get silently reused, which is the one bug this contract exists to prevent.

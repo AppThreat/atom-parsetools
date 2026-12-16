@@ -10,10 +10,10 @@ Turn source trees into **AST JSON**, **TypeScript type maps**, and **semantic sl
 
 ## What these tools help you do
 
-- Parse JavaScript, TypeScript, Vue, and Svelte projects with Babel 8, Hermes, and the TypeScript 6 checker
+- Parse JavaScript, TypeScript, Vue, Svelte, Astro, Ember, and HTML projects with Babel 8, Hermes, and parsa's native type maps
 - Batch-parse PHP 8.0 through 8.5 with a vendored nikic/php-parser, no Composer install required
 - Generate Ruby ASTs from a vendored, pure-Ruby bundle that runs on Ruby 3.4 and 4.0
-- Extract semantic slices and Play routes from Scala projects through the TASTy printer
+- Extract semantic slices and Play routes from Scala projects through the TASTy inspector and SemanticDB
 
 ## Choose your path
 
@@ -35,4 +35,4 @@ Turn source trees into **AST JSON**, **TypeScript type maps**, and **semantic sl
 - See where the output goes in [Architecture](ARCHITECTURE.md)
 - Tune large repositories with [Performance](PERFORMANCE.md)
 - Build, pack, and verify a release with [Packaging](PACKAGING.md)
-- Work through the [Tutorials](LESSON1.md), ten hands-on lessons from first AST to release verification
+- Work through the [Tutorials](LESSON1.md), thirteen hands-on lessons from first AST to release verification

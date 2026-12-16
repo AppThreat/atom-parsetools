@@ -345,17 +345,17 @@ are not collected, and other values are dropped.
 `_meta.diagnostics` lists what limited the report, per module, with the `tool` that failed
 where one did:
 
-| Code                                                                           | Meaning                                                                                        |
-| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `sbt-inventory-failed`, `sbt-projects-failed`, `sbt-project-failed`            | sbt could not list the projects, or could not describe one of them.                            |
-| `build-compile-failed`, `scala-cli-compile-failed`, `maven-classpath-failed`   | The build tool failed to compile or to print the classpath.                                    |
-| `semanticdb-unavailable`, `semanticdb-missing`, `semanticdb-compile-failed`    | No plugin release for the Scala version, or a compile that wrote no SemanticDB.                |
-| `scala2-unsupported`                                                           | A Scala 2 module with no SemanticDB to read.                                                   |
-| `compiler-unavailable`, `tasty-inspector-unavailable`, `helper-compile-failed` | The TASTy of a compiler release could not be read. A failed helper compile names the class its compiler could not load in `missingClass`.                            |
-| `unreadable-tasty`                                                             | TASTy files the compiler could not load.                                                       |
-| `scala-version-mismatch`, `no-build-scala-version`                             | `SCALA_VERSION` names a release the build output does not hold, or a cross build left several. |
+| Code                                                                           | Meaning                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sbt-inventory-failed`, `sbt-projects-failed`, `sbt-project-failed`            | sbt could not list the projects, or could not describe one of them.                                                                                                                             |
+| `build-compile-failed`, `scala-cli-compile-failed`, `maven-classpath-failed`   | The build tool failed to compile or to print the classpath.                                                                                                                                     |
+| `semanticdb-unavailable`, `semanticdb-missing`, `semanticdb-compile-failed`    | No plugin release for the Scala version, or a compile that wrote no SemanticDB.                                                                                                                 |
+| `scala2-unsupported`                                                           | A Scala 2 module with no SemanticDB to read.                                                                                                                                                    |
+| `compiler-unavailable`, `tasty-inspector-unavailable`, `helper-compile-failed` | The TASTy of a compiler release could not be read. A failed helper compile names the class its compiler could not load in `missingClass`.                                                       |
+| `unreadable-tasty`                                                             | TASTy files the compiler could not load.                                                                                                                                                        |
+| `scala-version-mismatch`, `no-build-scala-version`                             | `SCALA_VERSION` names a release the build output does not hold, or a cross build left several.                                                                                                  |
 | `stale-output`                                                                 | Output of a module that an earlier build left elsewhere was skipped; the entry names the source root, the skipped directory with its Scala version, and the directory the module was read from. |
-| `unresolved-symbols`, `walker-failed`                                          | Counts of symbols the helper could not resolve and files its walker could not finish.          |
+| `unresolved-symbols`, `walker-failed`                                          | Counts of symbols the helper could not resolve and files its walker could not finish.                                                                                                           |
 
 ## Caching
 

@@ -101,7 +101,7 @@ One file per Ruby source (or DSL file matched by basename), at `<output>/<relati
 {
   "ast": {},
   "parser_backend": "prism",
-  "generator_version": "2.0.1",
+  "generator_version": "2.1.0",
   "ruby_version": "3.4.2",
   "magic_comments": ["frozen_string_literal: true"],
   "encoding_scrubbed": false,
@@ -159,3 +159,18 @@ The shape is defined by `lib/scalasem/scalasem-v2.schema.json`. See
 ## Version and provenance fields
 
 Treat these as part of the format, not decoration. `astgen --version` is the AST format version that downstream parse caches fingerprint; the phpastgen and rbastgen manifests and per-file records pin the parser backend that produced them. If you diff output across machines, compare provenance first: most differences that are not bugs are a grammar or backend difference, visible in these fields.
+
+## astgen_manifest.jsonl
+
+Every run with types on appends one JSON line per run to `astgen_manifest.jsonl` in the output
+directory. The record names what was requested and by whom (`requested`, `requestedBy`), the
+engine that actually ran (`engine`), `fallback_reason` when the requested engine did not run,
+`type_budget` diagnostics for files the TypeScript 6 budgets stopped, `types_given_up` counts,
+and, for a native run, the `projects` records of every nested tsconfig program and the
+per-program compiler options that won. chen's `jssrc2cpg` reads the same record, so a consumer
+can tell which engine's type strings it is looking at without rerunning anything.
+
+The additive keys a template frontend may add to an otherwise standard record: `.astro` files
+carry `astroKind` (frontmatter or template), `.svelte` records `svelteKind`, and Ember records
+carry the rewritten template text in `source`, which their node offsets index (the offsets are
+positions in that text, not in the file on disk).

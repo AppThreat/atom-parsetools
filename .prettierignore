@@ -1,0 +1,7 @@
+# Vendored third-party sources: not documentation, and their formatting is
+# decided upstream (the test baselines must match what TypeScript emits).
+parsa/_deps/
+# Test fixtures: their markdown is data for the regression suites.
+test-fixtures/
+# Internal spec drafts.
+.kiro/
