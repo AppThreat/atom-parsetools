@@ -39,7 +39,7 @@ func TestContentMappersInScannedTsconfigNeverRun(t *testing.T) {
 }`,
 		"node_modules/mapper/package.json": `{"name":"mapper","version":"1.0.0",` +
 			`"typescript":{"contentMapper":{"exec":` + string(exec) + `,"extensions":[".box"]}}}`,
-		"src/index.ts": "export const count = 1;\n",
+		"src/index.ts":   "export const count = 1;\n",
 		"src/widget.box": "export const label: string = 'x';\n",
 	}
 	for rel, body := range files {
