@@ -1,0 +1,19 @@
+parsa/internal/typemap/contentmapper_test.go
+  s_6df6e8b705908b::t_13c132e63bb828 42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "161ef7829050156651d48ed5e64ff0a98e713335",
+  "prompts": {},
+  "sessions": {
+    "s_6df6e8b705908b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "10dfaf43-c51a-4079-bd6a-f48ed1f2d90e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prabhu Subramanian <prabhu@appthreat.com>"
+    }
+  }
+}
