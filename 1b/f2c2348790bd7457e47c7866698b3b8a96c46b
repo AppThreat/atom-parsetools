@@ -1,0 +1,28 @@
+parsa/internal/typemap/pin.txt
+  s_6df6e8b705908b::t_b30bddc31c7aff 1
+parsa/shim/tsoptions/shim.go
+  s_6df6e8b705908b::t_19b0d010bea36f 67-68
+parsa/third_party/typescript.pin
+  s_6df6e8b705908b::t_b30bddc31c7aff 1
+parsa/internal/typemap/contentmapper_test.go
+  s_6df6e8b705908b::t_5a13dcd69793dc 1-73
+CHANGELOG.md
+  s_6df6e8b705908b::t_d5dedefa6f4ef4 32
+  s_6df6e8b705908b::t_7d1b766129530e 9-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1bf2c2348790bd7457e47c7866698b3b8a96c46b",
+  "prompts": {},
+  "sessions": {
+    "s_6df6e8b705908b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "10dfaf43-c51a-4079-bd6a-f48ed1f2d90e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Prabhu Subramanian <prabhu@appthreat.com>"
+    }
+  }
+}
