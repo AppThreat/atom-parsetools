@@ -6,6 +6,19 @@ the GitHub releases page.
 
 ## 2.0.7
 
+`parsa` is built from TypeScript 7.1.2, the 7.1 release (tag `v7.1.2`, `715a8bf`), instead of
+the RC. The 13 commits in between fix the language server, content mappers and the JS API; one
+changes `checker.GetSymbolFlags`, which `parsa` does not call. The patch in `parsa/patches` applies
+with line offsets only, and the regenerated shims add one function. On the three corpus projects the
+type maps are identical to the RC's: outline (312,594 keys), mastodon (109,655) and
+nestjs-realworld (5,298). `ASTGEN_VERSION` therefore stays at 4.8.0.
+
+TypeScript 7.1 lets a tsconfig name content mappers, packages that tsc starts as external processes
+to read files of other languages. tsc starts them only with `--runExternalCode`, a command-line
+option a tsconfig cannot set, and `parsa` never sets it, so a scanned project cannot start a
+process this way. A new test in `parsa/internal/typemap` checks this with a mapper that would
+leave a marker file, after confirming that TypeScript reads the mapper from the tsconfig.
+
 The documentation catches up with the 2.0 series. The pages now describe `parsa` as the type engine
 and the `astgen_manifest.jsonl` record that names what ran, and LESSON2 no longer claims that
 TypeScript 7 lacks the API the type maps need. The astgen guide covers the Ember and HTML
@@ -16,9 +29,7 @@ retired `scalac -print-tasty` one. Three tutorials join the set: native type map
 manifest and the `.typespans` join, the HTML template reader with a real Alpine and Angular page,
 and Astro with the Ember rewritten-source invariant.
 
-No shipped code changes: the binaries, the parsers and the emitted JSON are identical to 2.0.6.
-The version moves because 2.0.6 is already on the registry and the CI build job's publish dry run
-validates the version against it, so every pull request build failed until the version moved.
+Apart from the TypeScript pin, the parsers and the emitted JSON are identical to 2.0.6.
 
 ### Breaking changes
 
