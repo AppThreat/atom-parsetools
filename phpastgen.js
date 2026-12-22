@@ -18,13 +18,13 @@ import {
 import { basename, dirname, extname, join, relative, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn, spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import {
   detectPhp,
   isPathInside,
   resolveCommandPath
 } from "@appthreat/atom-common";
 import { exitWithSupervisor } from "./supervise.js";
+import { IS_EXECUTABLE, isEntryModule, onDiskDir } from "./lib/executable.js";
 
 // Windows searches the working directory of the process for a bare command name before PATH,
 // and here the working directory is the project being analysed. The variable makes the system
@@ -40,17 +40,21 @@ let url = import.meta.url;
 if (!url.startsWith("file://")) {
   url = new URL(`file://${import.meta.url}`).toString();
 }
-const dirName = import.meta ? dirname(fileURLToPath(url)) : __dirname;
+const dirName = onDiskDir(url);
 export const PLUGINS_HOME = join(dirName, "plugins");
-export const PARENT_NODE_PLUGINS_HOME = join(
-  dirName,
-  "..",
-  "..",
-  "node_modules",
-  "@appthreat",
-  "atom-parsetools",
-  "plugins"
-);
+// An executable ships its plugins beside itself and looks nowhere else: two directories up from
+// it is not a node_modules it was installed with.
+export const PARENT_NODE_PLUGINS_HOME = IS_EXECUTABLE
+  ? PLUGINS_HOME
+  : join(
+      dirName,
+      "..",
+      "..",
+      "node_modules",
+      "@appthreat",
+      "atom-parsetools",
+      "plugins"
+    );
 
 /**
  * Generator version string. This is the single source of truth for the phpastgen wrapper
@@ -2183,26 +2187,18 @@ export async function main(argv) {
 
 // Only run when invoked directly (not when imported by tests).
 //
-// A plain `fileURLToPath(url) === process.argv[1]` comparison breaks under a global symlink
-// install: the bin on PATH (e.g. /opt/homebrew/bin/phpastgen) is a symlink, so process.argv[1] is
-// the symlink path while fileURLToPath(url) is the real file path, and the equality is false — so
-// main() never runs. Resolve symlinks on BOTH sides (realpathSync) before comparing so a symlinked
-// invocation is still recognized as the entry point, while an `import(...)` of this module (where
-// argv[1] points at the test runner) does not trigger main().
+/**
+ * Whether phpastgen is the script that was started. An `import(...)` of this module, as in the
+ * test suites, does not run it.
+ *
+ * @returns {boolean}
+ */
 export function isMainModule() {
-  if (!process.argv[1]) {
-    return false;
-  }
-  try {
-    const invoked = realpathSync(process.argv[1]);
-    const self = realpathSync(fileURLToPath(url));
-    return invoked === self;
-  } catch {
-    return false;
-  }
+  return isEntryModule(url, import.meta.main);
 }
 
-if (isMainModule()) {
+/** Runs the command line of phpastgen. */
+export function runCli() {
   exitWithSupervisor();
   Promise.resolve(main(process.argv.slice(2)))
     .then((rc) => {
@@ -2216,4 +2212,8 @@ if (isMainModule()) {
       console.error(err?.stack || String(err));
       process.exitCode = 1;
     });
+}
+
+if (isMainModule()) {
+  runCli();
 }

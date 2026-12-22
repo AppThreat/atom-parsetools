@@ -29,6 +29,13 @@ import {
 } from "fs";
 import { getAllFiles, isPathInside } from "@appthreat/atom-common";
 import { exitWithSupervisor } from "./supervise.js";
+import {
+  adaptTypeScriptSystem,
+  IS_EXECUTABLE,
+  isEntryModule,
+  LARGE_FILE_FLAG,
+  onDiskDir
+} from "./lib/executable.js";
 import { writeJsonStream } from "./lib/streamJson.js";
 import {
   findNativeBinary,
@@ -41,6 +48,10 @@ import { parseSvelteFile, parseSvelteScriptBuffer } from "./svelteAst.js";
 import { parseAstroFile, parseAstroFrontmatterOnly } from "./astroAst.js";
 import { parseHtmlFile } from "./htmlAst.js";
 import { lowerEmberFile } from "./emberAst.js";
+
+if (IS_EXECUTABLE) {
+  adaptTypeScriptSystem(tsc.sys);
+}
 
 // Windows searches the working directory of the process for a bare command name before PATH,
 // and here the working directory is the project being analysed. The variable makes the system
@@ -3624,7 +3635,7 @@ const runNativeTypePhase = async (options) => {
   }
   const found = findNativeBinary({
     env: process.env,
-    astgenDir: dirname(fileURLToPath(import.meta.url)),
+    astgenDir: onDiskDir(import.meta.url),
     excludeRoot: options.src
   });
   let outcome;
@@ -3786,14 +3797,20 @@ const createJSAst = async (options) => {
 const AST_HEAP_BYTES_PER_SOURCE_BYTE = 180;
 const MB = 1024 * 1024;
 
+// Bun has no heap limit of the kind Node has: the figure it reports grows with the heap, and
+// --max-old-space-size does not apply to an executable. An executable therefore budgets what a
+// Node process gets by default on a large machine, 4 GB or half the memory if that is less.
+const EXECUTABLE_HEAP_BUDGET = Math.min(4096 * MB, totalmem() / 2);
+
 // Whether a file's AST is too large for the heap this process has left: past 60 percent of it,
-// the parse and the write run in a child process with a heap of their own.
+// the parse and the write run in a child process of their own.
 const needsLargeAstHeap = (bytes) => {
-  const { heap_size_limit, used_heap_size } = getHeapStatistics();
-  return (
-    bytes * AST_HEAP_BYTES_PER_SOURCE_BYTE >
-    0.6 * (heap_size_limit - used_heap_size)
-  );
+  let available = EXECUTABLE_HEAP_BUDGET;
+  if (!IS_EXECUTABLE) {
+    const { heap_size_limit, used_heap_size } = getHeapStatistics();
+    available = heap_size_limit - used_heap_size;
+  }
+  return bytes * AST_HEAP_BYTES_PER_SOURCE_BYTE > 0.6 * available;
 };
 
 // The heap for that child: half again the estimate plus room for the parser, never less than
@@ -3812,24 +3829,33 @@ const largeAstHeapMb = (bytes) => {
 };
 
 // Parse a file and write its AST in a child process with a larger heap. A file whose AST still
-// does not fit ends that child, not astgen, and the caller records it as a file error.
+// does not fit ends that child, not astgen, and the caller records it as a file error. An
+// executable starts itself again (see LARGE_FILE_FLAG); its heap takes no limit, so there the
+// child is what keeps a file that exhausts memory from ending the run.
 const writeAstInLargeHeap = (file, bytes, options) => {
-  const heapMb = largeAstHeapMb(bytes);
+  const heapMb = IS_EXECUTABLE ? undefined : largeAstHeapMb(bytes);
   console.error(
-    `astgen: ${file} is ${Math.round(bytes / MB)} MB; parsing it in a process with ${heapMb} MB of heap (ASTGEN_LARGE_FILE_HEAP_MB).`
+    `astgen: ${file} is ${Math.round(bytes / MB)} MB; parsing it in a process ${heapMb ? `with ${heapMb} MB of heap (ASTGEN_LARGE_FILE_HEAP_MB)` : "of its own"}.`
   );
+  const job = JSON.stringify({
+    file,
+    type: options.type,
+    src: options.src,
+    output: options.output
+  });
   const child = spawnSync(
     process.execPath,
-    [
-      `--max-old-space-size=${heapMb}`,
-      join(dirname(fileURLToPath(import.meta.url)), "lib", "largeFileAst.js"),
-      JSON.stringify({
-        file,
-        type: options.type,
-        src: options.src,
-        output: options.output
-      })
-    ],
+    IS_EXECUTABLE
+      ? [LARGE_FILE_FLAG, job]
+      : [
+          `--max-old-space-size=${heapMb}`,
+          join(
+            dirname(fileURLToPath(import.meta.url)),
+            "lib",
+            "largeFileAst.js"
+          ),
+          job
+        ],
     {
       encoding: "utf8",
       env: { ...process.env, ATOM_PARENT_PID: String(process.pid) },
@@ -3839,7 +3865,7 @@ const writeAstInLargeHeap = (file, bytes, options) => {
   );
   if (child.status !== 0) {
     const stderr = child.stderr || "";
-    if (/heap out of memory/i.test(stderr)) {
+    if (heapMb && /heap out of memory/i.test(stderr)) {
       throw new Error(
         `the AST did not fit in ${heapMb} MB of heap; set ASTGEN_LARGE_FILE_HEAP_MB to allow more`
       );
@@ -3848,6 +3874,16 @@ const writeAstInLargeHeap = (file, bytes, options) => {
       `the large-file process ended with ${child.signal || `status ${child.status}`}: ${stderr.trim().split("\n").slice(-3).join(" ")}`
     );
   }
+};
+
+/**
+ * The work of the large-file child process.
+ *
+ * @param {string} job JSON with the file, the project type and the input and output directories
+ */
+const writeLargeFileAst = (job) => {
+  const { file, type, src, output } = JSON.parse(job);
+  writeAstFile(file, fileToJsAst(file, type), { src, output });
 };
 
 const processFile = (file, options, ts) => {
@@ -4082,31 +4118,26 @@ export {
   writeAstFile,
   getCircularReplacer,
   makeBabelOptions,
-  babelParserOptions
+  babelParserOptions,
+  writeLargeFileAst
 };
+
+/** Runs the command line of astgen. */
+export function runCli() {
+  exitWithSupervisor();
+  if (IS_EXECUTABLE && process.argv[2] === LARGE_FILE_FLAG) {
+    writeLargeFileAst(process.argv[3]);
+  } else {
+    main(process.argv);
+  }
+}
 
 // Only run when invoked directly, not when imported by tests (the regression
-// suites import `buildVueParseCandidates` to check candidate geometry). A
-// plain path comparison breaks under a global symlink install, so both sides
-// are resolved first, the same guard phpastgen uses. The type-generation
-// worker re-imports this file with the parent's argv, so the thread check
-// stays in front.
-const isAstgenMainModule = () => {
-  if (!process.argv[1]) {
-    return false;
-  }
-  try {
-    const invoked = realpathSync(process.argv[1]);
-    const self = realpathSync(fileURLToPath(import.meta.url));
-    return invoked === self;
-  } catch {
-    return false;
-  }
-};
-
-if (isMainThread && isAstgenMainModule()) {
-  exitWithSupervisor();
-  main(process.argv);
+// suites import `buildVueParseCandidates` to check candidate geometry). The
+// type-generation worker re-imports this file, so the thread check stays in
+// front.
+if (isMainThread && isEntryModule(import.meta.url, import.meta.main)) {
+  runCli();
 } else if (workerData?.kind === "astgen-typegen") {
   runTypeGenWorker(workerData);
 }

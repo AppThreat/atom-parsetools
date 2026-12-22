@@ -46,6 +46,10 @@ jobs:
         distribution: temurin
         java-version: '21'
     - uses: sbt/setup-sbt@6158cb0903b8ceeae04f830055f3155e1b6a5ad7  # v1.5.11
+    - name: use Google's mirror of Maven Central
+      if: runner.environment == 'github-hosted'
+      shell: bash
+      run: bash ci/maven-central-mirror.sh
     - name: build
       run: |
         npm ci
@@ -90,6 +94,61 @@ jobs:
         node parsa/scripts/npm-packages.mjs optional-deps package.json "$version"
         npm publish --provenance --access=public --tag "$dist_tag"
       if: startsWith(github.ref, 'refs/tags/')
+
+  # The four tools built as one Bun executable, compared with Node from a moved directory.
+  executable:
+    name: executable (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-latest, windows-latest]
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b  # v1.321.0
+      with:
+        ruby-version: '4.0'
+        bundler-cache: false
+    - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020  # v7.0.0
+      with:
+        node-version: '25.x'
+        package-manager-cache: false
+    - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6  # v2.2.0
+      with:
+        bun-version: '1.5.0'
+    - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240  # 2.37.2
+      with:
+        coverage: "none"
+        php-version: '8.4'
+        tools: composer:v2
+    - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6  # v6.0.1
+      with:
+        distribution: temurin
+        java-version: '21'
+    - uses: sbt/setup-sbt@6158cb0903b8ceeae04f830055f3155e1b6a5ad7  # v1.5.11
+    - name: use Google's mirror of Maven Central
+      if: runner.environment == 'github-hosted'
+      shell: bash
+      run: bash ci/maven-central-mirror.sh
+    - name: build the plugins
+      run: |
+        npm ci
+        bash build.sh
+    # downloads the Scala compiler the executable test reads the fixture project with
+    - name: fetch the scala compiler
+      run: node test-fixtures/scalasem-jvm.js
+      env:
+        SCALASEM_TEST_JVM: "1"
+        SCALASEM_TEST_FETCH: "1"
+    - name: build the executable and compare it with node
+      run: npm run test:executable
 
   # The native type map binary (Go, typescript-go through a pinned shim). Builds it, runs its Go tests
   # under the watchdog, then runs astgen's native integration tests against the built binary, which

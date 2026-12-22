@@ -3,9 +3,10 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, delimiter, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { resolveCommandPath } from "@appthreat/atom-common";
 import { exitWithSupervisor } from "./supervise.js";
+import { IS_EXECUTABLE, onDiskDir } from "./lib/executable.js";
+import { rubyPathArguments } from "./lib/rubyArguments.js";
 
 // Windows searches the working directory of the process for a bare command name before PATH,
 // and here the working directory is the project being analysed. The variable makes the system
@@ -21,17 +22,21 @@ let url = import.meta.url;
 if (!url.startsWith("file://")) {
   url = new URL(`file://${import.meta.url}`).toString();
 }
-const dirName = import.meta ? dirname(fileURLToPath(url)) : __dirname;
+const dirName = onDiskDir(url);
 export const PLUGINS_HOME = join(dirName, "plugins");
-export const PARENT_NODE_PLUGINS_HOME = join(
-  dirName,
-  "..",
-  "..",
-  "node_modules",
-  "@appthreat",
-  "atom-parsetools",
-  "plugins"
-);
+// An executable ships its plugins beside itself and looks nowhere else: two directories up from
+// it is not a node_modules it was installed with.
+export const PARENT_NODE_PLUGINS_HOME = IS_EXECUTABLE
+  ? PLUGINS_HOME
+  : join(
+      dirName,
+      "..",
+      "..",
+      "node_modules",
+      "@appthreat",
+      "atom-parsetools",
+      "plugins"
+    );
 // Ruby versions needed
 const RUBY_VERSIONS_NEEDED = ["3.4.x", "4.0.x"];
 
@@ -178,7 +183,7 @@ function main(argvs) {
   for (const loadPath of loadPaths) {
     rubyArgs.push("-I", loadPath);
   }
-  rubyArgs.push(script, ...argvs);
+  rubyArgs.push(script, ...rubyPathArguments(argvs));
   const env = {
     ...process.env
   };
