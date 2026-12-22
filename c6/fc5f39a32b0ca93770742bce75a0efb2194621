@@ -1,0 +1,27 @@
+CHANGELOG.md
+  s_a7f6131f87245a::t_3583022b3cb0df 7-24
+README.md
+  s_a7f6131f87245a::t_cd7f303feaf257 70-83
+docs/ENV.md
+  s_a7f6131f87245a::t_794e59190f7f21 11
+docs/PACKAGING.md
+  s_a7f6131f87245a::t_77fb584e24baab 47-77
+docs/TESTING.md
+  s_a7f6131f87245a::t_8a16662fe53c97 25-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c6fc5f39a32b0ca93770742bce75a0efb2194621",
+  "prompts": {},
+  "sessions": {
+    "s_a7f6131f87245a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f70b0f6f-c733-4831-ba9c-fb06a34a44c6",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Team AppThreat <cloud@appthreat.com>"
+    }
+  }
+}
