@@ -160,10 +160,21 @@ function tree(directory) {
 const normalise = (text) =>
   text
     .replace(/"generated_at":"[^"]*"/g, '"generated_at":""')
-    .replace(/phpastgen-[A-Za-z0-9]{6}\//g, "phpastgen-/");
+    .replace(/phpastgen-[A-Za-z0-9]{6}(?=[\\/])/g, "phpastgen-");
 const lines = (text) => text.split("\n").sort().join("\n");
 const comparable = (file, text) =>
   file.endsWith(".jsonl") ? lines(normalise(text)) : text;
+
+/** The text around the first place where two outputs differ. */
+function firstDifference(want, got) {
+  let at = 0;
+  while (at < want.length && want[at] === got[at]) {
+    at += 1;
+  }
+  const around = (text) =>
+    JSON.stringify(text.slice(Math.max(0, at - 100), at + 100));
+  return `node:       ${around(want)}\nexecutable: ${around(got)}`;
+}
 
 const toolEnv = (env = {}) => ({ ...process.env, ...env });
 
@@ -204,9 +215,11 @@ function compare(name, tool, args, { cwd, out, env, nodeEnv, exeEnv } = {}) {
     context
   );
   for (const [file, content] of expected.files) {
+    const want = comparable(file, content);
+    const got = comparable(file, actual.files.get(file));
     assert.ok(
-      comparable(file, actual.files.get(file)) === comparable(file, content),
-      `${name}: ${file} differs\n${context}`
+      got === want,
+      `${name}: ${file} differs\n${firstDifference(want, got)}\n${context}`
     );
   }
   console.log(`  same: ${name} (${expected.files.size} files)`);
