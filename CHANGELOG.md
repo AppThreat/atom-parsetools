@@ -4,7 +4,7 @@ Every release lists what changed and, under "Breaking changes", what a consumer 
 (chen, atom, cdxgen, or a script of your own) has to change. Releases before 2.0.0 are described on
 the GitHub releases page.
 
-## Unreleased
+## 2.0.8
 
 `astgen`, `phpastgen`, `rbastgen` and `scalasem` can be built as one executable with Bun 1.5.0 or
 newer (`npm run build:executable`). `parsetools.js` is the entry it is built from: it runs the tool

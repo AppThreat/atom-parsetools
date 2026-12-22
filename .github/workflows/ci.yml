@@ -133,9 +133,12 @@ jobs:
       run: |
         npm ci
         bash build.sh
-    # fetches the Scala compiler the executable test reads the fixture project with
+    # downloads the Scala compiler the executable test reads the fixture project with
     - name: fetch the scala compiler
-      run: npm run test:scala:jvm
+      run: node test-fixtures/scalasem-jvm.js
+      env:
+        SCALASEM_TEST_JVM: "1"
+        SCALASEM_TEST_FETCH: "1"
     - name: build the executable and compare it with node
       run: npm run test:executable
 
