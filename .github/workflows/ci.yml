@@ -124,10 +124,21 @@ jobs:
       with:
         bun-version: '1.5.0'
     - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240  # 2.37.2
+      if: runner.os != 'macOS'
       with:
         coverage: "none"
         php-version: '8.4'
         tools: composer:v2
+    # On the macOS runners setup-php hangs for half an hour and then fails. php@8.4 is keg-only,
+    # so it is put on the PATH, ahead of the php that composer depends on.
+    - name: install PHP with Homebrew
+      if: runner.os == 'macOS'
+      run: |
+        brew install php@8.4 composer
+        echo "$(brew --prefix php@8.4)/bin" >> "$GITHUB_PATH"
+      env:
+        HOMEBREW_NO_AUTO_UPDATE: 1
+        HOMEBREW_NO_INSTALL_CLEANUP: 1
     - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6  # v6.0.1
       with:
         distribution: temurin
