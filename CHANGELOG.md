@@ -18,6 +18,10 @@ An astgen or phpastgen built with `bun build --compile` exited successfully with
 anything, because the check for whether it had been started compared paths that do not exist in an
 executable. Both now ask `import.meta.main` there.
 
+On Windows, `rbastgen` wrote no syntax tree for an input path with backslashes and still ended
+successfully, because the generator reads a backslash in a search path as an escape character. The
+input and output paths now reach it with forward slashes.
+
 ### Breaking changes
 
 None.

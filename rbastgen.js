@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { resolveCommandPath } from "@appthreat/atom-common";
 import { exitWithSupervisor } from "./supervise.js";
 import { IS_EXECUTABLE, onDiskDir } from "./lib/executable.js";
+import { rubyPathArguments } from "./lib/rubyArguments.js";
 
 // Windows searches the working directory of the process for a bare command name before PATH,
 // and here the working directory is the project being analysed. The variable makes the system
@@ -182,7 +183,7 @@ function main(argvs) {
   for (const loadPath of loadPaths) {
     rubyArgs.push("-I", loadPath);
   }
-  rubyArgs.push(script, ...argvs);
+  rubyArgs.push(script, ...rubyPathArguments(argvs));
   const env = {
     ...process.env
   };

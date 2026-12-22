@@ -24,6 +24,7 @@ import {
   isEntryModule,
   onDiskDir
 } from "../lib/executable.js";
+import { rubyPathArguments } from "../lib/rubyArguments.js";
 import { findNativeBinary } from "../lib/typemap/native.mjs";
 import { selectTool, USAGE } from "../parsetools.js";
 
@@ -150,6 +151,17 @@ try {
     }),
     { path: join(install, name) }
   );
+  // ruby_ast_gen finds nothing under a path with backslashes; a pattern has to keep them
+  const windowsArgs = ["-i", "C:\\a\\b", "--output=D:\\out", "-e", "\\.rb$"];
+  assert.deepEqual(rubyPathArguments(windowsArgs, true), [
+    "-i",
+    "C:/a/b",
+    "--output=D:/out",
+    "-e",
+    "\\.rb$"
+  ]);
+  assert.deepEqual(rubyPathArguments(windowsArgs, false), windowsArgs);
+
   console.log("executable-unit: ok");
 } finally {
   rmSync(temp, { recursive: true, force: true });
