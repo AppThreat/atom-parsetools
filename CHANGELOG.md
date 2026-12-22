@@ -18,9 +18,9 @@ An astgen or phpastgen built with `bun build --compile` exited successfully with
 anything, because the check for whether it had been started compared paths that do not exist in an
 executable. Both now ask `import.meta.main` there.
 
-On Windows, `rbastgen` wrote no syntax tree for an input path with backslashes and still ended
-successfully, because the generator reads a backslash in a search path as an escape character. The
-input and output paths now reach it with forward slashes.
+On Windows, `rbastgen` wrote no syntax tree and still ended successfully when the input path had
+backslashes, a short name such as `RUNNER~1`, or another case than on disk. The generator compares
+the path with what Ruby finds, which is spelled differently. It now gets the path in Ruby's spelling.
 
 ### Breaking changes
 

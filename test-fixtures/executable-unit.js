@@ -151,16 +151,30 @@ try {
     }),
     { path: join(install, name) }
   );
-  // ruby_ast_gen finds nothing under a path with backslashes; a pattern has to keep them
-  const windowsArgs = ["-i", "C:\\a\\b", "--output=D:\\out", "-e", "\\.rb$"];
-  assert.deepEqual(rubyPathArguments(windowsArgs, true), [
+  // Dir.glob of Ruby needs forward slashes and the names on disk; a pattern keeps its backslashes
+  const onDisk = {
+    "C:\\USERS~1\\b": "C:\\Users Long\\b",
+    "c:\\users\\me": "C:\\Users\\Me",
+    "J:\\link": "D:\\elsewhere"
+  };
+  const realpath = (path) => {
+    assert.ok(onDisk[path], "ENOENT");
+    return onDisk[path];
+  };
+  const forRuby = (...args) => rubyPathArguments(args, true, realpath);
+  assert.deepEqual(forRuby("-i", "C:\\USERS~1\\b", "-e", "\\.rb$"), [
     "-i",
-    "C:/a/b",
-    "--output=D:/out",
+    "C:/Users Long/b",
     "-e",
     "\\.rb$"
   ]);
-  assert.deepEqual(rubyPathArguments(windowsArgs, false), windowsArgs);
+  assert.deepEqual(forRuby("--input=c:\\users\\me", "-o", "D:\\new"), [
+    "--input=C:/Users/Me",
+    "-o",
+    "D:/new"
+  ]);
+  assert.deepEqual(forRuby("-i", "J:\\link"), ["-i", "J:/link"]);
+  assert.deepEqual(rubyPathArguments(["-i", "a\\b"], false), ["-i", "a\\b"]);
 
   console.log("executable-unit: ok");
 } finally {

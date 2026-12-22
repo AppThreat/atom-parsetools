@@ -231,7 +231,9 @@ const contains = (result, suffix, text) =>
     [...result.files].some(
       ([file, content]) => file.endsWith(suffix) && content.includes(text)
     ),
-    `no ${suffix} output holds ${text}`
+    `no ${suffix} output holds ${text}, but the run wrote\n${[...result.files]
+      .map(([file, content]) => `${file}: ${content.slice(0, 500)}`)
+      .join("\n")}\n${result.stdout}\n${result.stderr}`
   );
 
 function checkNames() {
