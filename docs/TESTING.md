@@ -22,6 +22,9 @@ npm run test:scala     # scalasem: derivation, semanticdb, report schema,
                         # over recorded inspector output
 npm run test:ruby       # rbastgen: end-to-end against test-fixtures/projects/ruby-parsing
 bash build.sh --ruby-only && npm run test:ruby   # full local Ruby workflow
+BUN_COMPILER=/path/to/bun npm run test:executable
+                        # the Bun executable against Node; needs Bun 1.5.0 or newer,
+                        # and outside CI skips what lacks a runtime
 npm run test:scala:jvm # scalasem: the helper on a JVM, opt in: it needs a JDK and a
                         # cached compiler, or SCALASEM_TEST_FETCH=1 to download
                         # the first release through sbt

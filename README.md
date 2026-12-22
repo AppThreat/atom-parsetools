@@ -67,6 +67,20 @@ on [Bun](https://bun.sh). CI runs the commands and the regression suites under b
 `bun astgen.js -i .` works as well as `node astgen.js -i .`. `rbastgen` also needs Ruby, and
 `phpastgen` needs PHP.
 
+The four tools can also be built as one executable that needs neither Node nor Bun installed, with
+Bun 1.5.0 or newer:
+
+```shell
+bash build.sh
+npm run build:executable -- --bun /path/to/bun --out dist/parsetools
+dist/parsetools/astgen -i .
+```
+
+The program runs the tool it is named after (`astgen`, `phpastgen`, `rbastgen`, `scalasem`), or the
+one given as its first argument (`parsetools astgen -i .`). Keep the directory together: PHP, Ruby
+and the Scala compiler read files from it. `ruby`, `php` and a JDK are still needed for the
+languages that use them. See [packaging](docs/PACKAGING.md#the-bun-executable).
+
 ## Commands
 
 ### astgen

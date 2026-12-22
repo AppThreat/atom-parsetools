@@ -4,6 +4,24 @@ Every release lists what changed and, under "Breaking changes", what a consumer 
 (chen, atom, cdxgen, or a script of your own) has to change. Releases before 2.0.0 are described on
 the GitHub releases page.
 
+## Unreleased
+
+`astgen`, `phpastgen`, `rbastgen` and `scalasem` can be built as one executable with Bun 1.5.0 or
+newer (`npm run build:executable`). `parsetools.js` is the entry it is built from: it runs the tool
+named by the program's file name, or by its first argument. The npm package, its commands and
+their output under Node and Bun are unchanged. [Packaging](docs/PACKAGING.md#the-bun-executable)
+describes the files the executable ships with and where it behaves differently: `parsa` is looked
+for beside the program and on `PATH`, not in the platform packages, and a large file is parsed by
+the program started again, without a heap limit of its own.
+
+An astgen or phpastgen built with `bun build --compile` exited successfully without writing
+anything, because the check for whether it had been started compared paths that do not exist in an
+executable. Both now ask `import.meta.main` there.
+
+### Breaking changes
+
+None.
+
 ## 2.0.7
 
 `parsa` is built from TypeScript 7.1.2, the 7.1 release (tag `v7.1.2`, `715a8bf`), instead of

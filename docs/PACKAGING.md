@@ -44,6 +44,37 @@ Windows builds use `build.ps1`, which pins the parser version in lockstep; `PHP_
 
 A bundler standalone bundle resolves its load paths through `Gem.ruby_api_version` at runtime, so a package built this way only loads under the one Ruby ABI it was built with. The shipped bundle is instead exposed through `GEM_PATH`, which RubyGems resolves without ABI pinning, and `ruby_ast_gen` itself (installed as a git gem, which RubyGems cannot activate from `GEM_PATH`) goes on the load path directly. One build therefore runs under Ruby 3.4.x and 4.0.x alike, with `prism` and `racc` coming from the runtime's own default gems.
 
+## The Bun executable
+
+`ci/build-executable.mjs` (`npm run build:executable`) compiles `parsetools.js` ahead of time with
+`bun compile` and lays out a directory for the platform it runs on. It is not part of the npm
+package or of a release.
+
+```shell
+node ci/build-executable.mjs --out <dir> [--bun <path>] [--parsa <path>] [--without-plugins]
+```
+
+`--bun` defaults to the `BUN_COMPILER` variable, then to `bun` on `PATH`; anything older than 1.5.0
+is refused. The directory holds `parsetools`, the four tool names (symlinks, or copies on Windows),
+`plugins/`, `phpbatch.php`, `php.ini`, `lib/scalasem/inspector/ScalasemInspector.scala`, the licence
+of this package and, under `licenses/`, those of the npm packages compiled in. These files have to
+stay beside the program, because PHP, Ruby and the Scala compiler cannot read inside an executable.
+The scalasem rule tables and TypeScript's standard library declarations are inside it. The
+licences of Bun itself and of the libraries in its runtime are not collected, so add them before
+distributing a build.
+
+An executable differs from `node astgen.js` in these ways:
+
+- `parsa` is looked for in `ASTGEN_NATIVE_BIN`, beside the program (`--parsa` puts it there), then
+  on `PATH`. The platform npm packages are not looked up.
+- A file too large to parse in the main process is parsed by the program started again. Bun has no
+  heap limit to raise, so `ASTGEN_LARGE_FILE_HEAP_MB` has no effect.
+- `bunfig.toml`, `.env`, `tsconfig.json` and `package.json` of the working directory do not
+  configure the program.
+
+`npm run test:executable` builds it, moves it, deletes the sources it was built from and compares
+the output of every tool with Node's.
+
 ## The release gauntlet
 
 Three checks gate a release, each targeting a failure mode the others cannot see.
