@@ -59,6 +59,24 @@ function filesUnder(root) {
   return found.sort();
 }
 
+// A GEM_HOME or GEM_PATH of the user must not hide the gems that come with Ruby, such as racc.
+for (const variable of ["GEM_HOME", "GEM_PATH"]) {
+  const gems = mkdtempSync(join(tmpdir(), "atom-parsetools-gems-"));
+  const outputRoot = mkdtempSync(join(tmpdir(), "atom-parsetools-ruby-"));
+  try {
+    const run = runWrapper(["-i", fixtureRoot, "-o", outputRoot], {
+      env: { [variable]: gems }
+    });
+    assert.ok(
+      filesUnder(outputRoot).some((file) => file.endsWith(".rb.json")),
+      `no syntax tree with ${variable} set\n${run.stdout}\n${run.stderr}`
+    );
+  } finally {
+    rmSync(gems, { recursive: true, force: true });
+    rmSync(outputRoot, { recursive: true, force: true });
+  }
+}
+
 function readJson(path) {
   return JSON.parse(readFileSync(path, "utf-8"));
 }

@@ -194,7 +194,10 @@ function main(argvs) {
     gemPath.push(process.env.GEM_PATH);
   }
   if (gemPath.length) {
-    env.GEM_PATH = gemPath.join(delimiter);
+    // GEM_PATH replaces the directories Ruby searches, except the one it installs gems into. Where
+    // that is not its own directory, as with a GEM_HOME, racc and prism were not found. The trailing
+    // separator makes Ruby search its default directories as well.
+    env.GEM_PATH = `${gemPath.join(delimiter)}${delimiter}`;
   }
   let rubyCmd = process.env.RUBY_CMD || "ruby";
   if (

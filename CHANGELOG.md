@@ -22,6 +22,10 @@ On Windows, `rbastgen` wrote no syntax tree and still ended successfully when th
 backslashes, a short name such as `RUNNER~1`, or another case than on disk. The generator compares
 the path with what Ruby finds, which is spelled differently. It now gets the path in Ruby's spelling.
 
+Where Ruby installs gems into another directory than its own, for example because `GEM_HOME` is
+set, `rbastgen` wrote no syntax tree and still ended successfully, on every platform: Ruby no longer
+searched its own gem directory, where `racc` is.
+
 ### Breaking changes
 
 None.
