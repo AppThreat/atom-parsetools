@@ -15,7 +15,7 @@ import {
   unlinkSync,
   realpathSync
 } from "node:fs";
-import { basename, dirname, extname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -130,17 +130,38 @@ export const MAX_FILES_PER_PROCESS = 100;
 
 /**
  * File extensions recognized as PHP by name alone (design §2.2). Compared lower-cased and
- * including the leading dot.
+ * including the leading dot. chen selects PHP files by the same rules, so a change here or in
+ * {@link isRecognizedPhp} has to be made there too: a file chen selects and a batch run skipped
+ * is parsed with a PHP process of its own.
  */
 export const PHP_EXTENSIONS = new Set([
   ".php",
   ".phtml",
+  ".pht",
   ".php3",
   ".php4",
   ".php5",
-  ".phps",
-  ".inc"
+  ".php7",
+  ".php8",
+  ".phps"
 ]);
+
+/**
+ * Extensions that PHP projects use and other languages use too, so a file counts as PHP only when
+ * it has an open tag. `.inc` and `.ctp` (CakePHP templates) come first, then Drupal's own.
+ */
+export const PHP_TAGGED_EXTENSIONS = new Set([
+  ".inc",
+  ".ctp",
+  ".module",
+  ".install",
+  ".theme",
+  ".profile",
+  ".engine"
+]);
+
+/** How much of a file is read to decide whether it is PHP. */
+export const PHP_SNIFF_BYTES = 64 * 1024;
 
 /**
  * Supported PHP grammar target versions (8.0 through 8.5 inclusive). A `--target-version` outside
@@ -529,25 +550,38 @@ export function printParserInfo() {
 }
 
 /**
- * Cheap best-effort sniff for a PHP open tag (`<?php` or `<?=`) in the leading bytes of a file.
- * Only the first chunk is read so the check stays inexpensive on large files.
+ * The first {@link PHP_SNIFF_BYTES} of a regular file, one character per byte since everything
+ * looked for is ASCII or a byte order mark. Empty when the file cannot be read.
  *
  * @param {string} filePath
- * @returns {boolean} true when an open tag is found near the start of the file
+ * @returns {string}
  */
-export function hasPhpOpenTag(filePath) {
+function readHead(filePath) {
   let fd;
   try {
-    fd = openSync(filePath, "r");
-    const buffer = Buffer.alloc(512);
-    const bytesRead = readSync(fd, buffer, 0, buffer.length, 0);
-    if (bytesRead <= 0) {
-      return false;
+    // Opening a named pipe would block until something writes to it.
+    if (!statSync(filePath).isFile()) {
+      return "";
     }
-    const head = buffer.toString("utf-8", 0, bytesRead);
-    return head.includes("<?php") || head.includes("<?=");
+    fd = openSync(filePath, "r");
+    const buffer = Buffer.alloc(PHP_SNIFF_BYTES);
+    let length = 0;
+    while (length < buffer.length) {
+      const bytesRead = readSync(
+        fd,
+        buffer,
+        length,
+        buffer.length - length,
+        length
+      );
+      if (bytesRead <= 0) {
+        break;
+      }
+      length += bytesRead;
+    }
+    return buffer.toString("latin1", 0, length);
   } catch {
-    return false;
+    return "";
   } finally {
     if (fd !== undefined) {
       try {
@@ -560,19 +594,53 @@ export function hasPhpOpenTag(filePath) {
 }
 
 /**
- * Decide whether a file is recognized as PHP (design §2.2): any of the known PHP extensions, or an
- * extensionless file whose leading bytes contain a `<?php`/`<?=` open tag.
+ * Whether a file has a PHP open tag (`<?php` in any case, or `<?=`) within its first
+ * {@link PHP_SNIFF_BYTES}.
+ *
+ * @param {string} filePath
+ * @returns {boolean}
+ */
+export function hasPhpOpenTag(filePath) {
+  return /<\?(?:php|=)/i.test(readHead(filePath));
+}
+
+/**
+ * Whether a file whose name has no dot is a PHP script: after an optional UTF-8 byte order mark it
+ * starts with a `#!` line naming php, or its first text is an open tag. A tag further down is not
+ * enough, as in a README that quotes PHP.
+ *
+ * @param {string} filePath
+ * @returns {boolean}
+ */
+function isPhpScript(filePath) {
+  const head = readHead(filePath).replace(/^\xef\xbb\xbf/, "");
+  if (head.startsWith("#!")) {
+    // The command itself, or an argument of `env`: `php`, `php8.3`, `php-cgi`.
+    return /^#!(?:.*[\s=/])?php(?:-?\d[\d.]*)?(?:-cgi)?(?:\s|$)/.test(head);
+  }
+  return /^[ \t\r\n\f\v]*<\?(?:php|=)/i.test(head);
+}
+
+/**
+ * Decide whether a file is recognized as PHP (design §2.2). A name ending in one of
+ * {@link PHP_EXTENSIONS} is enough, one ending in one of {@link PHP_TAGGED_EXTENSIONS} also needs
+ * an open tag, and a name without a dot is judged by how the file starts. A dotfile such as
+ * `.htaccess` has a dot, so its whole name is taken as the extension.
  *
  * @param {string} filePath
  * @returns {boolean}
  */
 export function isRecognizedPhp(filePath) {
-  const ext = extname(filePath).toLowerCase();
-  if (ext !== "") {
-    return PHP_EXTENSIONS.has(ext);
+  const name = basename(filePath);
+  const dot = name.lastIndexOf(".");
+  if (dot === -1) {
+    return isPhpScript(filePath);
   }
-  // Extensionless: fall back to a cheap open-tag sniff.
-  return hasPhpOpenTag(filePath);
+  const ext = name.slice(dot).toLowerCase();
+  if (PHP_EXTENSIONS.has(ext)) {
+    return true;
+  }
+  return PHP_TAGGED_EXTENSIONS.has(ext) && hasPhpOpenTag(filePath);
 }
 
 /**

@@ -5,6 +5,8 @@ import { join, sep } from "node:path";
 import {
   DEFAULT_EXCLUDE,
   PHP_EXTENSIONS,
+  PHP_SNIFF_BYTES,
+  PHP_TAGGED_EXTENSIONS,
   VENDOR_DIRS,
   discoverFiles,
   hasPhpOpenTag,
@@ -14,8 +16,9 @@ import {
 // Unit tests for phpastgen batch-mode file discovery (Requirements 2.2, 2.9; design §2.2).
 // `discoverFiles`, `isRecognizedPhp`, and `hasPhpOpenTag` are exercised against real temp fixture
 // trees built in the OS temp dir (no PHP runtime or vendored parser required). They pin:
-//   - known PHP extensions (.php/.phtml/.inc etc.) are recognized;
-//   - extensionless files whose leading bytes carry a `<?php`/`<?=` open tag are sniffed as PHP;
+//   - known PHP extensions (.php/.phtml etc.) are recognized by name;
+//   - .inc, .ctp and the Drupal extensions are recognized only with a `<?php`/`<?=` open tag;
+//   - extensionless files are recognized when they start as a PHP script;
 //   - non-PHP files are counted in skippedNonPhpCount;
 //   - files matching the exclude regex are counted in excludedCount, matched relative to input;
 //   - VENDOR_DIRS subtrees (vendor, node_modules, .git, ...) are skipped wholesale.
@@ -105,6 +108,104 @@ try {
       "extensionless non-PHP file is not recognized"
     );
     console.log("ok extensionless files are sniffed for a PHP open tag");
+  }
+
+  // 2b. By name alone: the list chen uses, with no need for the file to hold a tag.
+  {
+    assert.deepEqual(
+      sorted(PHP_EXTENSIONS),
+      sorted(
+        ".php .phtml .pht .php3 .php4 .php5 .php7 .php8 .phps".split(" ")
+      ),
+      "the by-name extensions"
+    );
+    const root = makeTempRoot();
+    for (const name of ["a.pht", "a.php7", "a.PHP8", ".php"]) {
+      assert.equal(
+        isRecognizedPhp(write(root, name, "no tag here\n")),
+        true,
+        `${name} is recognized by name`
+      );
+    }
+    console.log("ok by-name extensions need no open tag");
+  }
+
+  // 2c. Extensions shared with other languages need an open tag within the sniffed bytes.
+  {
+    assert.deepEqual(
+      sorted(PHP_TAGGED_EXTENSIONS),
+      sorted(
+        ".inc .ctp .module .install .theme .profile .engine".split(" ")
+      ),
+      "the extensions that need a tag"
+    );
+    const root = makeTempRoot();
+    for (const ext of PHP_TAGGED_EXTENSIONS) {
+      const tagged = write(root, `yes${ext.toUpperCase()}`, "// x\n<?PHP\n");
+      const short = write(root, `short${ext}`, "<p><?= $x ?></p>\n");
+      const plain = write(root, `no${ext}`, "#include <stdio.h>\n<?xml ?>\n");
+      assert.equal(isRecognizedPhp(tagged), true, `${ext} with <?PHP`);
+      assert.equal(isRecognizedPhp(short), true, `${ext} with <?=`);
+      assert.equal(isRecognizedPhp(plain), false, `${ext} without a tag`);
+    }
+    const tag = "<?php";
+    const atEnd = write(
+      root,
+      "end.inc",
+      " ".repeat(PHP_SNIFF_BYTES - tag.length) + tag
+    );
+    const past = write(root, "past.inc", " ".repeat(PHP_SNIFF_BYTES) + tag);
+    assert.equal(isRecognizedPhp(atEnd), true, "tag ending at the limit");
+    assert.equal(isRecognizedPhp(past), false, "tag past the limit");
+    assert.equal(
+      isRecognizedPhp(join(root, "missing.inc")),
+      false,
+      "an unreadable file is not recognized"
+    );
+    console.log("ok shared extensions need an open tag");
+  }
+
+  // 2d. A name without a dot: the file has to start as a PHP script.
+  {
+    const root = makeTempRoot();
+    const yes = {
+      env: "#!/usr/bin/env php\n<?php\n",
+      direct: "#!/usr/local/bin/php8.3 -q\n",
+      envSplit: "#!/usr/bin/env -S php -d memory_limit=-1\n",
+      cgi: "#!/usr/bin/php-cgi\n",
+      bom: "\ufeff#!/usr/bin/php\n",
+      bomtag: "\ufeff\n  <?php\n",
+      spaced: "\r\n\t <?PHP\n",
+      short: "<?= 1 ?>\n"
+    };
+    const no = {
+      README: "Usage:\n\n    <?php echo 1;\n",
+      shell: "#!/bin/sh\necho '<?php'\n",
+      phpInPath: "#!/home/php/bin/bash\necho hi\n",
+      lateShebang: "\n#!/usr/bin/php\n",
+      xml: "<?xml version='1.0'?>\n"
+    };
+    for (const [name, contents] of Object.entries(yes)) {
+      assert.equal(
+        isRecognizedPhp(write(root, name, contents)),
+        true,
+        `${name} starts as a PHP script`
+      );
+    }
+    for (const [name, contents] of Object.entries(no)) {
+      assert.equal(
+        isRecognizedPhp(write(root, name, contents)),
+        false,
+        `${name} does not start as a PHP script`
+      );
+    }
+    // A dotfile has a dot, so its contents do not make it a script.
+    assert.equal(
+      isRecognizedPhp(write(root, ".env", "<?php\n")),
+      false,
+      "a dotfile is not treated as extensionless"
+    );
+    console.log("ok names without a dot are judged by how the file starts");
   }
 
   // 3. Directory walk: recognized PHP files (by extension and by extensionless sniff) are

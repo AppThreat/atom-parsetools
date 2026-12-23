@@ -44,7 +44,7 @@ Pin a grammar with `--target-version 8.1` (alias `--parser-target`) when reprodu
 
 ## Discovery
 
-Discovery recognizes the extensions `php`, `phtml`, `php3`, `php4`, `php5`, `phps`, and `inc`. Files with no recognized extension are sniffed: if the first 512 bytes contain `<?php` or `<?=`, the file is treated as PHP. This catches things like legacy `.lib` and template files that PHP projects accumulate.
+Discovery takes `.php`, `.phtml`, `.pht`, `.php3`, `.php4`, `.php5`, `.php7`, `.php8`, and `.phps` files by name. Files ending in `.inc`, `.ctp` (CakePHP), or Drupal's `.module`, `.install`, `.theme`, `.profile`, and `.engine` are taken only when `<?php` (in any case) or `<?=` appears in the first 64 KB, since other languages use some of these names too. A file with no dot in its name is taken only when, after an optional UTF-8 byte order mark, it starts with a `#!` line naming php, or its first text other than whitespace is `<?php` or `<?=`. Extensions are compared without regard to case, and every other file is counted as skipped. chen selects PHP files by the same rules.
 
 The directories `.git`, `.svn`, `.hg`, `vendor`, `node_modules`, `.idea`, and `.vscode` are skipped wholesale, matched as exact path components and never followed through symlinks. On top of that, the `--exclude` regex (default `^(tests?|vendor|Tests?)`) drops matching relative paths.
 
