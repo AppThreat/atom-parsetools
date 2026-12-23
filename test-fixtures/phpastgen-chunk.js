@@ -105,6 +105,10 @@ try {
   write("node_modules/pkg/helper.php", "<?php\nfunction helper() {}\n");
   write(".git/hooks/hook.php", "<?php\nfunction hook() {}\n");
   write("tests/AppTest.php", "<?php\nfunction test_app() {}\n");
+  // Names that differ only in the extension, and a script without one.
+  write("pdf.php", "<?php\necho 'php';\n");
+  write("pdf.inc", "<?php\necho 'inc';\n");
+  write("console", "#!/usr/bin/env php\n<?php\necho 1;\n");
 
   // 1. and 4.: identical ASTs, vendor/ and node_modules/ only on request.
   const perFile = await run("per-file", {
@@ -136,6 +140,11 @@ try {
     );
   }
   assert.ok(withoutVendor.has(join("src", "file0.php.json")));
+  // Each AST is named after the whole file name, so neither pdf file overwrites the other.
+  for (const name of ["pdf.php", "pdf.inc", "console"]) {
+    const ast = JSON.parse(withoutVendor.get(`${name}.json`));
+    assert.equal(ast.rel_file_path, name);
+  }
 
   // 2. php-parse cannot encode the raw bytes; the driver substitutes them.
   assert.ok(!perFile.has("binary.php.json"));

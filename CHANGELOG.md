@@ -4,6 +4,21 @@ Every release lists what changed and, under "Breaking changes", what a consumer 
 (chen, atom, cdxgen, or a script of your own) has to change. Releases before 2.0.0 are described on
 the GitHub releases page.
 
+## 2.0.9
+
+`phpastgen` recognizes more PHP files by name: `.pht`, `.php7` and `.php8`, and, when an open tag is
+in the first 64 KB, CakePHP's `.ctp` and Drupal's `.module`, `.install`, `.theme`, `.profile` and
+`.engine`. chen 4.0.14 selects PHP files by the same rules, so a directory run covers every file it
+asks for. [phpastgen](docs/PHPASTGEN.md#discovery) lists the rules.
+
+### Breaking changes
+
+An `.inc` file is parsed only when `<?php` or `<?=` is in its first 64 KB, because C projects use the
+extension too. A file with no dot in its name is parsed only when it starts with a `#!` line naming
+php or with an open tag; before, a tag anywhere in the first 512 bytes was enough, so a README that
+quotes PHP was parsed. Dotfiles such as `.env` are no longer looked at. The exported `PHP_EXTENSIONS`
+no longer holds `.inc`, which is in the new `PHP_TAGGED_EXTENSIONS`.
+
 ## 2.0.8
 
 `astgen`, `phpastgen`, `rbastgen` and `scalasem` can be built as one executable with Bun 1.5.0 or
