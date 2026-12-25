@@ -10956,8 +10956,8 @@
         "VariableDeclarator": 5
       },
       "typemap": {
-        "30": "(node: Element, { delay, duration, easing }?: import(\"svelte/transition\").FadeParams | undefined) => import(\"svelte/transition\").TransitionConfig",
-        "36": "(node: Element, { delay, duration, easing, x, y, opacity }?: import(\"svelte/transition\").FlyParams | undefined) => import(\"svelte/transition\").TransitionConfig",
+        "30": "(node: Element, { delay, duration, easing }?: import(\"svelte/transition\").FadeParams) => import(\"svelte/transition\").TransitionConfig",
+        "36": "(node: Element, { delay, duration, easing, x, y, opacity }?: import(\"svelte/transition\").FlyParams) => import(\"svelte/transition\").TransitionConfig",
         "79": "(node: HTMLElement, options: { text: string; }) => { destroy(): void; }",
         "129": "PanelState",
         "168": "{ visible?: boolean; panels: PanelState[]; }",
