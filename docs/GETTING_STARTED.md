@@ -10,7 +10,7 @@ Node.js 22 or newer is required, because `@babel/parser` 8 requires it. Bun work
 | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
 | JavaScript, TypeScript, Vue, Svelte, Astro, Ember, HTML | Node.js >= 22 or Bun                                                                                           | nothing else                                |
 | PHP                                                     | PHP on the PATH                                                                                                | Composer, nikic/php-parser                  |
-| Ruby                                                    | Ruby 3.4.x or 4.0.x, or `ATOM_RUBY_HOME`                                                                       | gem installs, bundler                       |
+| Ruby                                                    | Ruby 3.4.x, 4.0.x or 4.1.x, or `ATOM_RUBY_HOME`                                                                | gem installs, bundler                       |
 | Scala                                                   | a JDK (for scalasem's helper), plus a build tool run: sbt, mill or Maven; the build tool supplies the compiler | `scala`/`scalac` on the PATH are not needed |
 
 The PHP parser and the Ruby gem bundle are vendored into the npm package under `plugins/`, so `npm install` is the only setup step.

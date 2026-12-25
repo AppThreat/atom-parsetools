@@ -13,7 +13,7 @@ PHP_PARSER_VERSION="5.10.0"
 # Ruby ABIs the rbastgen wrapper claims to support (see RUBY_VERSIONS_NEEDED in rbastgen.js).
 # A standalone bundle is only loadable under the ABI it was built with, so this is a release-shaping
 # constraint rather than a cosmetic one.
-SUPPORTED_RUBY_ABIS="3.4.0 4.0.0"
+SUPPORTED_RUBY_ABIS="3.4.0 4.0.0 4.1.0"
 
 BUILD_PHP=1
 BUILD_RUBY=1
@@ -134,8 +134,8 @@ if [ "$BUILD_RUBY" -eq 1 ]; then
     find "$RUBY_BUNDLE" -type d -name ".git*" -exec rm -rf {} + 2> /dev/null || true
 
     # Nothing native may remain: racc arrives as a dependency of parser and builds a C extension,
-    # but it is a default gem in every supported Ruby, so the runtime's copy serves instead. What
-    # ships is pure Ruby, which is what makes one build usable under both 3.4.x and 4.0.x.
+    # but it is a bundled gem in every supported Ruby, so the runtime's copy serves instead. What
+    # ships is pure Ruby, which is what makes one build usable under 3.4.x, 4.0.x and 4.1.x.
     rm -rf "$RUBY_BUNDLE"/*/gems/racc-* "$RUBY_BUNDLE"/*/specifications/racc-*.gemspec \
       "$RUBY_BUNDLE"/*/extensions
     # `find | grep -q` would exit on the first hit and fail the pipeline through SIGPIPE under

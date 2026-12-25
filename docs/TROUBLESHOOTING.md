@@ -4,7 +4,7 @@ Most failures fall into three groups: a runtime was not found, the output surpri
 
 ## A tool reports the language is missing
 
-`phpastgen` prints `PHP is not installed!`, `rbastgen` prints `Ruby is not installed!`. For Ruby, the supported versions are 3.4.x and 4.0.x; either put such a `ruby` on the `PATH` or point `ATOM_RUBY_HOME` at the install directory. `RUBY_CMD` selects a different interpreter by name. For PHP, ensure `php` is on the `PATH` or set `PHP_CMD`. `scalasem` never prints a language-missing message: it runs no compiler from the `PATH` at all. The build tool (sbt or mill, or Maven with the scala plugin) supplies the compiler; what scalasem needs on the machine is a JDK for its helper (`JAVA_HOME`), and the build tool's own diagnostics appear when the build itself fails.
+`phpastgen` prints `PHP is not installed!`, `rbastgen` prints `Ruby is not installed!`. For Ruby, the supported versions are 3.4.x, 4.0.x and 4.1.x; either put such a `ruby` on the `PATH` or point `ATOM_RUBY_HOME` at the install directory. `RUBY_CMD` selects a different interpreter by name. For PHP, ensure `php` is on the `PATH` or set `PHP_CMD`. `scalasem` never prints a language-missing message: it runs no compiler from the `PATH` at all. The build tool (sbt or mill, or Maven with the scala plugin) supplies the compiler; what scalasem needs on the machine is a JDK for its helper (`JAVA_HOME`), and the build tool's own diagnostics appear when the build itself fails.
 
 Note that `phpastgen --version` and `--parser-info` answer without a PHP runtime (the capability report prints `PHP is not installed` and exits non-zero), which is useful in capability probes.
 
@@ -32,7 +32,7 @@ Read the `diagnostics` array of the report first; it names the module and the re
 
 ## Output differs between machines
 
-Compare provenance before debugging parsers. `rbastgen --parser-info` shows which `parser` and `prism` copies a machine loads; the Ruby grammar ceiling follows the runtime's prism (grammar 3.5 on Ruby 3.4 versus 4.1 on Ruby 4.0 at the time of writing), and a newer machine-installed prism raises it because `GEM_PATH` is preserved. Per-file JSON records `parser_backend`, `generator_version`, and `ruby_version` for exactly this comparison. On the PHP side, pin `--target-version` if you need byte-identical trees across PHP runtimes. On the astgen side, remember that `ASTGEN_TYPE_WORKERS` can reorder members of inferred union types; unset it when output is diffed or cached.
+Compare provenance before debugging parsers. `rbastgen --parser-info` shows which `parser` and `prism` copies a machine loads; the Ruby grammar ceiling follows the runtime's prism, and a newer machine-installed prism raises it because `GEM_HOME` and `GEM_PATH` are preserved. Ruby 4.1 parameter syntax (a trailing comma, or `&nil`) that shows up as a syntax error on Ruby 3.4 or 4.0 needs prism 2.2 or newer, or a Ruby 4.1 runtime ([Lesson 7](LESSON7.md#the-ceiling-follows-the-runtime)). Per-file JSON records `parser_backend`, `generator_version`, and `ruby_version` for exactly this comparison. On the PHP side, pin `--target-version` if you need byte-identical trees across PHP runtimes. On the astgen side, remember that `ASTGEN_TYPE_WORKERS` can reorder members of inferred union types; unset it when output is diffed or cached.
 
 ## The exit code lied to you
 

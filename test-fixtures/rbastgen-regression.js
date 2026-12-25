@@ -366,6 +366,102 @@ try {
   assert.equal(ignored.status, 0, ignored.stderr);
 }
 
+// The wrapper accepts Ruby 3.4, 4.0 and 4.1 and refuses the releases on either side. A stand-in
+// interpreter that only prints its version shows both without installing those Rubies.
+if (process.platform !== "win32") {
+  const home = mkdtempSync(join(tmpdir(), "atom-parsetools-ruby-home-"));
+  try {
+    mkdirSync(join(home, "bin"));
+    const standIn = join(home, "bin", "ruby");
+    for (const [version, supported] of [
+      ["3.3.9", false],
+      ["3.4.0", true],
+      ["4.0.0", true],
+      ["4.1.0", true],
+      ["4.2.0", false]
+    ]) {
+      writeFileSync(standIn, `#!/bin/sh\necho 'ruby ${version}'\n`);
+      chmodSync(standIn, 0o755);
+      const run = runWrapper(["--parser-info"], {
+        env: { ATOM_RUBY_HOME: home, RUBY_CMD: "" }
+      });
+      assert.equal(
+        run.status === 0,
+        supported,
+        `Ruby ${version}: ${run.stdout}${run.stderr}`
+      );
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+}
+
+// `bundle exec` must not limit the run to the gems of the caller's Gemfile, which hides the
+// vendored parser.
+{
+  const project = mkdtempSync(join(tmpdir(), "atom-parsetools-bundle-"));
+  try {
+    writeFileSync(join(project, "Gemfile"), "");
+    const outputRoot = join(project, "out");
+    const run = runWrapper(["-i", fixtureRoot, "-o", outputRoot], {
+      env: {
+        BUNDLE_GEMFILE: join(project, "Gemfile"),
+        BUNDLER_SETUP: "bundler/setup",
+        RUBYOPT: "-rbundler/setup"
+      }
+    });
+    assert.ok(
+      existsSync(join(outputRoot, "Gemfile.json")),
+      `no syntax tree under bundle exec\n${run.stdout}\n${run.stderr}`
+    );
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+}
+
+// The parameter syntax Ruby 4.1 added parses with prism 2.2 or newer, which Ruby 4.1 comes with.
+// An older prism reports such a file as failed, and the rest of the run carries on.
+{
+  const input = mkdtempSync(join(tmpdir(), "atom-parsetools-ruby-41-"));
+  try {
+    writeFileSync(join(input, "plain.rb"), "def plain = 1\n");
+    writeFileSync(
+      join(input, "nil_block.rb"),
+      "def closed(&nil)\n  1\nend\n"
+    );
+    writeFileSync(
+      join(input, "trailing_comma.rb"),
+      "def pair(left, right,)\n  left\nend\n"
+    );
+    // valid until Ruby 4.0, a void value expression in Ruby 4.1
+    writeFileSync(
+      join(input, "void_value.rb"),
+      "def early\n  x = begin; return; 1; end\nend\n"
+    );
+    const outputRoot = join(input, "out");
+    const run = runWrapper(["-i", input, "-o", outputRoot]);
+    assert.equal(run.status, 0, run.stderr);
+    assert.ok(existsSync(join(outputRoot, "void_value.rb.json")));
+    const manifest = readJson(join(outputRoot, "ruby_ast_gen_manifest.jsonl"));
+    const [major, minor] = prismGem.split(".").map(Number);
+    if (major > 2 || (major === 2 && minor >= 2)) {
+      assert.equal(manifest.files_failed, 0, `${run.stdout}${run.stderr}`);
+      assert.equal(manifest.files_parsed, 4);
+      const nilBlock = readJson(join(outputRoot, "nil_block.rb.json"));
+      assert.equal(nodesOfType(nilBlock, "blocknilarg").length, 1);
+      const comma = readJson(join(outputRoot, "trailing_comma.rb.json"));
+      assert.equal(nodesOfType(comma, "arg").length, 2);
+    } else {
+      assert.ok(existsSync(join(outputRoot, "plain.rb.json")));
+      assert.ok(!existsSync(join(outputRoot, "nil_block.rb.json")));
+      // prism 2.0 and 2.1 read the trailing comma but not a `&nil` method with a body
+      assert.equal(manifest.files_failed, major === 2 ? 1 : 2);
+    }
+  } finally {
+    rmSync(input, { recursive: true, force: true });
+  }
+}
+
 const rubyVersion = /Ruby version: (\S+)/.exec(parserInfo.stdout)?.[1];
 console.log(
   `rbastgen Ruby workflow tests passed (ruby ${rubyVersion}, ${backend}, parser ${parserGem}, prism ${prismGem})`

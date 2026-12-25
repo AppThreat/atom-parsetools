@@ -35,7 +35,7 @@ Every knob these tools expose beyond the command line, in one table per tool. Th
 | Variable                          | Default                 | Purpose                                                                                                                         |
 | --------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `ATOM_RUBY_HOME`                  | unset                   | Ruby install directory when a suitable `ruby` is not on the `PATH`; its `bin` is prepended to `PATH` for the child process.     |
-| `RUBY_CMD`                        | `ruby`                  | Ruby interpreter to invoke. Set this or `ATOM_RUBY_HOME` when the detected version is not 3.4.x or 4.0.x.                       |
+| `RUBY_CMD`                        | `ruby`                  | Ruby interpreter to invoke. Set this or `ATOM_RUBY_HOME` when the detected version is not 3.4.x, 4.0.x or 4.1.x.                |
 | `RUBY_ASTGEN_BIN`                 | vendored `ruby_ast_gen` | The generator script to run. Point it at a checkout's `exe/ruby_ast_gen` to test unreleased code.                               |
 | `ATOM_CWD`                        | `process.cwd()`         | Working directory for the generator; relative `-i` and `-o` resolve against it.                                                 |
 | `ATOM_TIMEOUT` / `ASTGEN_TIMEOUT` | unset (no timeout)      | Milliseconds before the generator process is killed.                                                                            |

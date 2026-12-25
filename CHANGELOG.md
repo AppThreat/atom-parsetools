@@ -4,6 +4,29 @@ Every release lists what changed and, under "Breaking changes", what a consumer 
 (chen, atom, cdxgen, or a script of your own) has to change. Releases before 2.0.0 are described on
 the GitHub releases page.
 
+## 2.0.11
+
+`rbastgen` runs on Ruby 4.1 as well as 3.4 and 4.0. The vendored generator moves to ruby_ast_gen
+2.1.1 (`f603880`). Ruby 4.1 rejects more void value expressions than 4.0, such as `x = begin; return; 1; end`,
+and a file with one got no syntax tree when the 4.1 grammar was used. The generator now tries the
+grammar one release older as well.
+
+The parameter syntax Ruby 4.1 added, a trailing comma and `def foo(&nil)`, needs prism 2.2 or newer.
+Ruby 4.1 comes with it. Ruby 3.4 and 4.0 as released do not, so a file using either form gets no
+syntax tree there and is listed in the diagnostics record, until a newer `prism` gem is installed.
+[Lesson 7](docs/LESSON7.md#the-ceiling-follows-the-runtime) has the details.
+
+Run under `bundle exec`, `rbastgen` wrote no syntax tree and still ended successfully, on every Ruby:
+Bundler's setup limited the generator to the gems in the caller's Gemfile. The wrapper now removes
+that setup from the environment of the Ruby it starts.
+
+Building the Ruby plugin from source with Ruby 4.1 failed, because Bundler switched to the 2.6.9 that
+`Gemfile.lock` names. The setup scripts now use the Bundler of the Ruby that builds.
+
+### Breaking changes
+
+None.
+
 ## 2.0.10
 
 The script of a `.vue` or `.svelte` file is now typed with its project. It was typed alone in a

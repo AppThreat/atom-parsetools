@@ -12,7 +12,7 @@ build.sh [--php-only|--ruby-only] [--skip-smoke]
     composer.json, composer.lock, installed.php, autoload.php
     nikic/                     nikic/php-parser 5.10.0 (tests and docs stripped)
     rubyastgen/
-      bundle/ruby/<abi>/       pure-Ruby gems: ruby_ast_gen 2.1.0, parser, ...
+      bundle/ruby/<abi>/       pure-Ruby gems: ruby_ast_gen 2.1.1, parser, ...
       setup.sh
 ```
 
@@ -26,7 +26,7 @@ The Ruby side runs `plugins/rubyastgen/setup.sh` to build a standalone bundle, t
   no native extensions (.so,       a C extension is built per ABI and platform;
   .bundle, .dll) anywhere in       the build FAILS if one survives cleanup
   the bundle                        (racc arrives as a dependency and is
-                                     removed; the runtime's default-gem copy
+                                     removed; the runtime's bundled-gem copy
                                      serves instead)
   specifications/*.gemspec kept     the bundle is activated through GEM_PATH,
                                      and RubyGems needs the specs to activate
@@ -42,7 +42,7 @@ Windows builds use `build.ps1`, which pins the parser version in lockstep; `PHP_
 
 ## Why GEM_PATH instead of bundler standalone
 
-A bundler standalone bundle resolves its load paths through `Gem.ruby_api_version` at runtime, so a package built this way only loads under the one Ruby ABI it was built with. The shipped bundle is instead exposed through `GEM_PATH`, which RubyGems resolves without ABI pinning, and `ruby_ast_gen` itself (installed as a git gem, which RubyGems cannot activate from `GEM_PATH`) goes on the load path directly. One build therefore runs under Ruby 3.4.x and 4.0.x alike, with `prism` and `racc` coming from the runtime's own default gems.
+A bundler standalone bundle resolves its load paths through `Gem.ruby_api_version` at runtime, so a package built this way only loads under the one Ruby ABI it was built with. The shipped bundle is instead exposed through `GEM_PATH`, which RubyGems resolves without ABI pinning, and `ruby_ast_gen` itself (installed as a git gem, which RubyGems cannot activate from `GEM_PATH`) goes on the load path directly. One build therefore runs under Ruby 3.4.x, 4.0.x and 4.1.x alike, with `prism` and `racc` coming from the gems that come with the runtime.
 
 ## The Bun executable
 

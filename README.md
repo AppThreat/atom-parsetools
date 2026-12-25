@@ -8,7 +8,7 @@ information. It installs four commands:
   type map of every file.
 - `phpastgen` writes the AST of PHP projects with a vendored nikic/php-parser.
 - `rbastgen` writes the AST of Ruby projects with AppThreat's
-  [`ruby_ast_gen`](https://github.com/AppThreat/ruby_ast_gen) gem (2.1.0).
+  [`ruby_ast_gen`](https://github.com/AppThreat/ruby_ast_gen) gem (2.1.1).
 - `scalasem` writes a Scala semantics report from the compiler's own output.
 
 Version 2 adds native type maps. `parsa` ("parse for atom") is a Go binary built on TypeScript 7's
@@ -157,7 +157,7 @@ when a file fails, `phpastgen_diagnostics.jsonl`. Details are in the [phpastgen 
 
 ### rbastgen
 
-`rbastgen` needs Ruby 3.4.x or 4.0.x on the `PATH`, or `ATOM_RUBY_HOME` pointing at an install. The
+`rbastgen` needs Ruby 3.4.x, 4.0.x or 4.1.x on the `PATH`, or `ATOM_RUBY_HOME` pointing at an install. The
 gem and its pure-Ruby dependencies are bundled under `plugins/rubyastgen`, so nothing has to be
 installed with `gem`, and one build of this package runs under every supported Ruby: the bundle
 reaches the interpreter through `GEM_PATH` rather than bundler's standalone loader, which resolved

@@ -8,7 +8,7 @@ The package exposes four bin commands.
 | ----------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
 | `astgen`    | JavaScript, TypeScript, Vue, Svelte, Astro, Ember, HTML, EJS | Babel 8, hermes-parser, and `parsa` (TypeScript 7) for type maps; TypeScript 6 with `ASTGEN_TYPES=ts6` |
 | `phpastgen` | PHP 8.0 to 8.5                                               | vendored nikic/php-parser 5.10.0                                                                       |
-| `rbastgen`  | Ruby 1.8 to 4.x syntax                                       | vendored ruby_ast_gen 2.1.0, prism and parser gems                                                     |
+| `rbastgen`  | Ruby 1.8 to 4.x syntax                                       | vendored ruby_ast_gen 2.1.1, prism and parser gems                                                     |
 | `scalasem`  | Scala 3                                                      | the build tool's compiler output read through the TASTy inspector and SemanticDB                       |
 
 All commands run on both [Node.js](https://nodejs.org) (>= 22, required by `@babel/parser` 8) and [Bun](https://bun.sh). The full regression suite runs under both runtimes in CI, so `node astgen.js -i .` and `bun astgen.js -i .` are interchangeable.
@@ -31,7 +31,7 @@ Or as a dependency of your own tool:
 npm install @appthreat/atom-parsetools
 ```
 
-PHP and Ruby parsing need their language runtimes available (`php` on the PATH, and Ruby 3.4.x or 4.0.x on the PATH or under `ATOM_RUBY_HOME`), but nothing else: the parser and the gem bundle ship inside the package under `plugins/`.
+PHP and Ruby parsing need their language runtimes available (`php` on the PATH, and Ruby 3.4.x, 4.0.x or 4.1.x on the PATH or under `ATOM_RUBY_HOME`), but nothing else: the parser and the gem bundle ship inside the package under `plugins/`.
 
 ## Quick tour
 

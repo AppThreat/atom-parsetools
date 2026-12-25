@@ -7,32 +7,40 @@ Understand the two Ruby parsing backends (prism and the parser gem), why the ava
 ## Pre-requisites
 
 ```text
-Ruby 3.4.x or 4.0.x on the PATH (or ATOM_RUBY_HOME)
+Ruby 3.4.x, 4.0.x or 4.1.x on the PATH (or ATOM_RUBY_HOME)
 atom-parsetools installed
 ```
 
 ## Two backends, one bundle
 
-The vendored generator can parse through two engines. When `prism` is available, the newest grammar its translation layer supports is used, so a Ruby 3.4 runtime parses Ruby 4.0 and 4.1 syntax. The vendored `parser` gem is the other engine, and it reaches back as far as 1.8 syntax. Which one runs is a machine property, which is why every output file records `parser_backend`.
+The vendored generator can parse through two engines. When `prism` is available, the newest grammar its translation layer supports is used, so what parses depends on the version of `prism` that is loaded. The vendored `parser` gem is the other engine, and it reaches back as far as 1.8 syntax. Which one runs is a machine property, which is why every output file records `parser_backend`.
 
 ```mermaid
 flowchart TD
     parse["Parse a file"] --> target{"--parser-target given?"}
-    target -- no --> prism["prism: newest supported grammar\n(e.g. 4.1 on Ruby 4.0,\n3.5 on Ruby 3.4)"]
+    target -- no --> prism["prism: newest supported grammar\n(e.g. 4.1 on Ruby 4.1,\n3.4 on Ruby 3.4)"]
     target -- "yes, x.y" --> pinned["requested grammar\n(parser gem covers 1.8 up)"]
     prism --> ok1{parsed?}
     pinned --> ok2{parsed?}
     ok1 -- yes --> out["AST with parser_backend recorded"]
     ok2 -- yes --> out
-    ok1 -- "no: retried once with\nthe newest grammar" --> ok2
+    ok1 -- "no: retried with the newest grammar,\nthen the one before it" --> ok2
     ok2 -- no --> diag["diagnostics record"]
 ```
 
-The retry rule matters for pinned runs: a file that fails under the selected grammar gets one more attempt with the newest grammar before being counted as failed, so a single exotic file cannot sink a legacy-code scan.
+The retry rule matters for pinned runs: a file that fails under the selected grammar gets another attempt with the newest grammar, and then with the one before it, before being counted as failed, so a single exotic file cannot sink a legacy-code scan.
 
 ## The ceiling follows the runtime
 
-`prism` is deliberately not vendored: it carries a C extension, and the package ships pure Ruby only, so one build serves every supported Ruby. The consequence is that the newest grammar available follows the interpreter's own prism. At the time of writing, Ruby 3.4 tops out at grammar 3.5 and Ruby 4.0 at 4.1. Installing a newer `prism` gem on the machine raises the ceiling, because the caller's `GEM_PATH` is preserved and machine gems win over the bundle.
+`prism` is deliberately not vendored: it carries a C extension, and the package ships pure Ruby only, so one build serves every supported Ruby. The consequence is that the newest grammar available follows the interpreter's own prism:
+
+| Runtime | prism it comes with | Newest grammar | Trailing comma in parameters, `&nil` |
+| ------- | ------------------- | -------------- | ------------------------------------ |
+| 3.4.4   | 1.2.0               | 3.4            | syntax error                         |
+| 4.0.9   | 1.8.2               | 4.1            | syntax error                         |
+| 4.1.0   | 2.3.0               | 4.1            | parses                               |
+
+Both forms are new in Ruby 4.1, and a grammar named 4.1 is not enough on its own: the prism that Ruby 4.0 comes with offers it but predates them. A file that uses either one on an older prism gets no AST and is listed in the diagnostics record. To parse Ruby 4.1 code, run on Ruby 4.1, or install prism 2.2 or newer on a 3.4 or 4.0 machine (`gem install prism`), which the run picks up from your `GEM_HOME` or `GEM_PATH` in preference to the runtime's older copy. prism 2.0 and 2.1 are not enough: they lose every file that has a method with both `&nil` and a body.
 
 See where your machine stands:
 

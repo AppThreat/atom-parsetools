@@ -15,7 +15,7 @@ flowchart LR
     subgraph parsetools["atom-parsetools"]
         astgen["astgen\nBabel 8 + hermes +\nparsa (TypeScript 7) for\ntype maps; TS6 with\nASTGEN_TYPES=ts6"]
         phpastgen["phpastgen\nnikic/php-parser 5.10.0\n(vendored)"]
-        rbastgen["rbastgen\nruby_ast_gen 2.1.0\n(vendored bundle)"]
+        rbastgen["rbastgen\nruby_ast_gen 2.1.1\n(vendored bundle)"]
         scalasem["scalasem\nTASTy inspector +\nSemanticDB"]
     end
     subgraph output["JSON output"]
