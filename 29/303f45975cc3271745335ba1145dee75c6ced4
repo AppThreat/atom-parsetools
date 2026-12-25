@@ -1,0 +1,19 @@
+rbastgen.js
+  s_faf38ef13e51b5::t_9eb8033c198a9a 38,122,134,182,189,199,241,245,251,262
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "29303f45975cc3271745335ba1145dee75c6ced4",
+  "prompts": {},
+  "sessions": {
+    "s_faf38ef13e51b5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "27b01a50-5931-4608-a510-43671fe9bc26",
+        "model": "unknown"
+      },
+      "human_author": "Team AppThreat <cloud@appthreat.com>"
+    }
+  }
+}
