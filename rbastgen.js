@@ -35,7 +35,7 @@ export const PARENT_NODE_PLUGINS_HOME = IS_EXECUTABLE
       "node_modules",
       "@appthreat",
       "atom-parsetools",
-      "plugins",
+      "plugins"
     );
 // Ruby versions needed
 const RUBY_VERSIONS_NEEDED = ["3.4.x", "4.0.x", "4.1.x"];
@@ -119,7 +119,7 @@ export function withoutBundlerSetup(env) {
   if (rest.RUBYOPT) {
     rest.RUBYOPT = rest.RUBYOPT.split(/\s+/)
       .filter(
-        (option) => !/^-r(.*[/\\])?bundler[/\\]setup(\.rb)?$/.test(option),
+        (option) => !/^-r(.*[/\\])?bundler[/\\]setup(\.rb)?$/.test(option)
       )
       .join(" ");
   }
@@ -131,7 +131,7 @@ export function withoutBundlerSetup(env) {
 function spawnTimeout() {
   const timeout = Number.parseInt(
     process.env.ATOM_TIMEOUT || process.env.ASTGEN_TIMEOUT,
-    10,
+    10
   );
   return Number.isNaN(timeout) ? undefined : timeout;
 }
@@ -179,14 +179,14 @@ export function rubyExcludeRoot(argvs) {
 function isSupportedRuby(rubyPath, env) {
   const result = spawnSync(rubyPath, ["--version"], {
     encoding: "utf-8",
-    env,
+    env
   });
   if (result.status !== 0 || result.error || !result.stdout) {
     return false;
   }
   const versionStr = result.stdout.trim().replaceAll("\r", "");
   return RUBY_VERSIONS_NEEDED.some((needed) =>
-    versionStr.startsWith(`ruby ${needed.replaceAll(".x", ".")}`),
+    versionStr.startsWith(`ruby ${needed.replaceAll(".x", ".")}`)
   );
 }
 
@@ -196,7 +196,7 @@ function main(argvs) {
   const { script, loadPaths } = generatorScript(bundle);
   if (!script || !existsSync(script)) {
     console.warn(
-      `ruby_ast_gen was not found under ${PLUGINS_HOME}. Reinstall @appthreat/atom-parsetools, or set RUBY_ASTGEN_BIN to the exe/ruby_ast_gen of a ruby_ast_gen checkout.`,
+      `ruby_ast_gen was not found under ${PLUGINS_HOME}. Reinstall @appthreat/atom-parsetools, or set RUBY_ASTGEN_BIN to the exe/ruby_ast_gen of a ruby_ast_gen checkout.`
     );
     return false;
   }
@@ -238,17 +238,17 @@ function main(argvs) {
   // Nothing is spawned when the lookup finds no Ruby.
   const resolvedRuby = resolveCommandPath(rubyCmd, {
     excludeRoot: rubyExcludeRoot(argvs),
-    pathEnv: env.PATH,
+    pathEnv: env.PATH
   });
   if (!resolvedRuby) {
     console.warn(
-      `${RUBY_NOT_FOUND} Set the environment variable "ATOM_RUBY_HOME" to the install directory. Supported versions: ${RUBY_VERSIONS_NEEDED}`,
+      `${RUBY_NOT_FOUND} Set the environment variable "ATOM_RUBY_HOME" to the install directory. Supported versions: ${RUBY_VERSIONS_NEEDED}`
     );
     return false;
   }
   if (!isSupportedRuby(resolvedRuby, env)) {
     console.warn(
-      `Ruby is not installed! Set the environment variable "ATOM_RUBY_HOME" to the install directory. Supported versions: ${RUBY_VERSIONS_NEEDED}`,
+      `Ruby is not installed! Set the environment variable "ATOM_RUBY_HOME" to the install directory. Supported versions: ${RUBY_VERSIONS_NEEDED}`
     );
     return false;
   }
@@ -259,7 +259,7 @@ function main(argvs) {
     stdio: "inherit",
     stderr: "inherit",
     env,
-    timeout: spawnTimeout(),
+    timeout: spawnTimeout()
   });
 }
 exitWithSupervisor();
