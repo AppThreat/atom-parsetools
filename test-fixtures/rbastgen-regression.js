@@ -438,15 +438,26 @@ if (process.platform !== "win32") {
       join(input, "void_value.rb"),
       "def early\n  x = begin; return; 1; end\nend\n"
     );
+    // literals that are not valid UTF-8, and a float that JSON cannot hold
+    writeFileSync(join(input, "bytes.rb"), 'BOM = "\\xFE\\xFF"\nHUGE = 1e1020\n');
+    writeFileSync(
+      join(input, "euc.rb"),
+      '# coding: euc-jp\nx = [/\\xA2\\xA2/, :"\\xA2\\xA2"]\n'
+    );
     const outputRoot = join(input, "out");
     const run = runWrapper(["-i", input, "-o", outputRoot]);
     assert.equal(run.status, 0, run.stderr);
     assert.ok(existsSync(join(outputRoot, "void_value.rb.json")));
+    const bytes = readJson(join(outputRoot, "bytes.rb.json"));
+    assert.equal(bytes.encoding_scrubbed, true);
+    assert.equal(nodesOfType(bytes, "str")[0].meta_data.code, '"\\xFE\\xFF"');
+    assert.equal(nodesOfType(bytes, "float")[0].value, null);
+    assert.ok(existsSync(join(outputRoot, "euc.rb.json")));
     const manifest = readJson(join(outputRoot, "ruby_ast_gen_manifest.jsonl"));
     const [major, minor] = prismGem.split(".").map(Number);
     if (major > 2 || (major === 2 && minor >= 2)) {
       assert.equal(manifest.files_failed, 0, `${run.stdout}${run.stderr}`);
-      assert.equal(manifest.files_parsed, 4);
+      assert.equal(manifest.files_parsed, 6);
       const nilBlock = readJson(join(outputRoot, "nil_block.rb.json"));
       assert.equal(nodesOfType(nilBlock, "blocknilarg").length, 1);
       const comma = readJson(join(outputRoot, "trailing_comma.rb.json"));

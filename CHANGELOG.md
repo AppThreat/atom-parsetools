@@ -7,9 +7,15 @@ the GitHub releases page.
 ## 2.0.11
 
 `rbastgen` runs on Ruby 4.1 as well as 3.4 and 4.0. The vendored generator moves to ruby_ast_gen
-2.1.1 (`f603880`). Ruby 4.1 rejects more void value expressions than 4.0, such as `x = begin; return; 1; end`,
+2.1.2 (`8381438`). Ruby 4.1 rejects more void value expressions than 4.0, such as `x = begin; return; 1; end`,
 and a file with one got no syntax tree when the 4.1 grammar was used. The generator now tries the
 grammar one release older as well.
+
+Files with literals whose bytes are not valid UTF-8, such as `"\xFE\xFF"`, got no syntax tree on any
+Ruby, and `net/http/response.rb` of the standard library was one of them. They now do. The value has
+U+FFFD for the bytes, the file is marked `encoding_scrubbed`, and `code` keeps the escapes as written.
+Regexps and symbols are accepted when they are valid in the encoding the file declares. A float too
+large for JSON, such as `1e1020`, has the value `null` where the whole file was lost before.
 
 The parameter syntax Ruby 4.1 added, a trailing comma and `def foo(&nil)`, needs prism 2.2 or newer.
 Ruby 4.1 comes with it. Ruby 3.4 and 4.0 as released do not, so a file using either form gets no

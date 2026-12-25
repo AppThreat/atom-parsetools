@@ -1,6 +1,6 @@
 # rbastgen: Ruby
 
-`rbastgen` generates Ruby ASTs by driving AppThreat's [ruby_ast_gen](https://github.com/AppThreat/ruby_ast_gen) gem (2.1.1), which is vendored into the package together with its pure-Ruby dependencies. The command is a Node wrapper that finds a suitable Ruby, exposes the vendored bundle to it, and forwards your arguments; the gem does the parsing.
+`rbastgen` generates Ruby ASTs by driving AppThreat's [ruby_ast_gen](https://github.com/AppThreat/ruby_ast_gen) gem (2.1.2), which is vendored into the package together with its pure-Ruby dependencies. The command is a Node wrapper that finds a suitable Ruby, exposes the vendored bundle to it, and forwards your arguments; the gem does the parsing.
 
 ```text
 Usage:
@@ -32,7 +32,7 @@ The interesting engineering in rbastgen is the packaging. A naive approach, bund
    +-------------------+     picks up runtime's own     +-------------------+
    | vendored bundle   |     prism, racc (they come     |  ruby 3.4, 4.0    |
    | pure Ruby only:   |<---- with Ruby; C ext- ------+ |  or 4.1 (detected |
-   | ruby_ast_gen 2.1.1|     ensions not vendored)    |  via PATH or      |
+   | ruby_ast_gen 2.1.2|     ensions not vendored)    |  via PATH or      |
    | parser, etc.      |                              |  ATOM_RUBY_HOME)  |
    +-------------------+                              +-------------------+
 ```
