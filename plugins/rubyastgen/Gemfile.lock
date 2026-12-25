@@ -1,7 +1,7 @@
 GIT
   remote: https://github.com/appthreat/ruby_ast_gen.git
-  revision: 8381438fe9c33920d87d4c4969a92786e93a8cf8
-  ref: 8381438fe9c33920d87d4c4969a92786e93a8cf8
+  revision: 610f4987c29151e8be751e4dcddc557d18f3e1fd
+  ref: 610f4987c29151e8be751e4dcddc557d18f3e1fd
   specs:
     ruby_ast_gen (2.1.2)
 

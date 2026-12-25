@@ -7,7 +7,7 @@ the GitHub releases page.
 ## 2.0.11
 
 `rbastgen` runs on Ruby 4.1 as well as 3.4 and 4.0. The vendored generator moves to ruby_ast_gen
-2.1.2 (`8381438`). Ruby 4.1 rejects more void value expressions than 4.0, such as `x = begin; return; 1; end`,
+2.1.2 (`610f498`). Ruby 4.1 rejects more void value expressions than 4.0, such as `x = begin; return; 1; end`,
 and a file with one got no syntax tree when the 4.1 grammar was used. The generator now tries the
 grammar one release older as well.
 
