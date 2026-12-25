@@ -393,13 +393,23 @@ func (s *Setup) Options() *core.CompilerOptions { return s.Program.Options() }
 // or a solution-style root, names the configuration to read instead of searching from src, and a
 // file that configuration lists but another project of the run owns is left to that project.
 func BuildSetup(src string, projectFiles []string, disc *Discovery, checkers int, spec *ProgramSpec) (*Setup, error) {
+	return buildSetup(src, projectFiles, disc, checkers, spec, nil)
+}
+
+// buildSetup is BuildSetup, or with comp the program that types components: the same options,
+// rooted at the components' virtual sources and the project's declaration files only.
+func buildSetup(src string, projectFiles []string, disc *Discovery, checkers int, spec *ProgramSpec, comp *componentProgram) (*Setup, error) {
 	s := &Setup{}
-	fs := bundled.WrapFS(cachedvfs.From(osvfs.FS()))
+	var disk vfs.FS = osvfs.FS()
+	if comp != nil {
+		disk = overlayFS{FS: disk, files: comp.files}
+	}
+	fs := bundled.WrapFS(cachedvfs.From(disk))
 	s.FS = fs
 	host := compiler.NewCompilerHost(fs, bundled.LibPath(), nil, nil, nil)
 	s.host = host
 
-	nodeNext := usesNodeNext(projectFiles, src)
+	nodeNext := comp == nil && usesNodeNext(projectFiles, src)
 	opts := baseOptions()
 	rootSet := map[string]bool{}
 	for _, f := range projectFiles {
@@ -455,6 +465,17 @@ func BuildSetup(src string, projectFiles []string, disc *Discovery, checkers int
 	}
 	if parsed == nil && nodeNext {
 		overlayNodeNext(opts)
+	}
+	if comp != nil {
+		componentOptions(opts)
+		for f := range rootSet {
+			if !declarationPattern.MatchString(f) {
+				delete(rootSet, f)
+			}
+		}
+		for _, f := range comp.roots {
+			rootSet[f] = true
+		}
 	}
 	opts.AllowJs, opts.CheckJs, opts.NoEmit, opts.SkipLibCheck, opts.ResolveJsonModule = core.TSTrue, core.TSTrue, core.TSTrue, core.TSTrue, core.TSTrue
 	withAutomaticTypes(opts, src, parsed != nil)

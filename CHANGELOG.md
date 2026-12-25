@@ -4,6 +4,26 @@ Every release lists what changed and, under "Breaking changes", what a consumer 
 (chen, atom, cdxgen, or a script of your own) has to change. Releases before 2.0.0 are described on
 the GitHub releases page.
 
+## 2.0.10
+
+The script of a `.vue` or `.svelte` file is now typed with its project. It was typed alone in a
+temporary directory, where no import resolved, so `const cache = makeCache()` with `makeCache` from
+a project module, `useRouter()` from vue-router or `inject(cacheKey)` had no type. The virtual
+source is now held in memory at `<file>.ts`, and the project's options, `paths`, type roots,
+`node_modules` and declaration files apply to it. The components of a project share one program,
+which under `parsa` is also faster than one program per component.
+[Vue](docs/ASTGEN.md#vue) describes it. The type maps of `.ts` and `.js` files do not change.
+
+`ASTGEN_VERSION` goes to 4.9.0, so caches keyed on it, such as chen's parse cache, are rebuilt.
+
+### Breaking changes
+
+The type maps of components differ. Names that were `any` have types, and where `vue` or `svelte`
+is installed its own declarations are used in place of astgen's stand-ins: a `computed` value was
+`{ readonly value: string; }` from a stand-in and is now `import("vue").ComputedRef<string>`, and
+`ref`, `computed` or `writable` have the signatures the installed version declares. TypeScript 6 (`ASTGEN_TYPES=ts6`)
+types components the same way.
+
 ## 2.0.9
 
 `phpastgen` recognizes more PHP files by name: `.pht`, `.php7` and `.php8`, and, when an open tag is

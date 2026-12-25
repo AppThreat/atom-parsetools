@@ -100,7 +100,11 @@ If the whole-document candidate does not parse, astgen builds progressively simp
 
 Attribute names are made JSX names in place, keeping every offset: a shorthand prefix (`:`, `@`, `.`, `#`) becomes a space and the `.`/`:` of a modifier or argument a dash (`@submit.prevent=` -> ` submit-prevent=`, `:aria-label=` -> ` aria-label=`, `v-on:click.stop=` -> `v-on:click-stop=`). A template whose names are left unparseable fails the whole-file parse, and the fallback that parses the script alone no longer maps onto the file: every node would then carry the wrong line and code.
 
-Type generation over Vue files uses a virtual source: the component code is masked position-preserving, the script content is left intact, and a shim declaring the compiler macros (`defineProps`, `defineEmits`, `defineModel`, `withDefaults`, and a minimal `vue` module) is prepended so the checker sees declarations instead of errors.
+Type generation over Vue files uses a virtual source: the component code is masked position-preserving and the script content is left intact. The virtual source is typed at its own place in the project, as `<dir>/App.vue.ts`, held in memory, so nothing is written into the scanned project. Imports therefore resolve from the component's directory with the compiler options, `paths`, type roots and `node_modules` of the project that owns it. A shim declares the compiler macros (`defineProps`, `defineEmits`, `defineModel`, `withDefaults` and the rest). Its minimal `vue` module is added only when the component's directories hold no `vue` package, because an ambient module declaration would win over the installed one.
+
+The components of a project share one program of their own, separate from the program of its `.ts` and `.js` files, whose type maps do not depend on the components. That program holds the components, the shim and the project's declaration files, such as `env.d.ts` or generated auto-import declarations. Every component is a module in it, so declarations of two components never meet. An import of another component resolves to its virtual source. Where a project sets no `module` or `moduleResolution`, components are resolved as a bundler resolves them, also when astgen reads the project's `.ts` files with NodeNext.
+
+A component is typed alone, against the shim only, when a real `App.vue.ts` (or `.tsx`, `.d.ts`) exists beside it, since that file is the project's, or when the components' program cannot be built or the checker fails on the component.
 
 ## Svelte
 
@@ -114,7 +118,7 @@ Every synthesized node additionally carries `svelteKind` (the Svelte construct i
 
 If `svelte/compiler` rejects the whole file (a genuinely broken template), astgen falls back to parsing just the script blocks over a position-preserving masked buffer - every byte outside the `<script>` contents blanked to a space, newlines kept. Nothing moves, so the emitted statement offsets are still absolute byte positions into the original file and line numbers stay correct; the template is unrecoverable. The whole-file failure is recorded as `{ svelteParse: true, message }` on `File.errors`.
 
-Type generation uses the same virtual-source strategy as Vue, with Svelte-specific shims: ambient declarations for the runes (`$state`, `$derived`, `$effect`, `$props`, `$bindable`, `$inspect`, `$host`) plus minimal `svelte` and `svelte/store` modules, so rune calls type-check instead of erroring. `.svelte.ts` rune modules are parsed as ordinary TypeScript.
+Type generation uses the same virtual-source strategy and the same components program as Vue, with Svelte-specific shims: ambient declarations for the runes (`$state`, `$derived`, `$effect`, `$props`, `$bindable`, `$inspect`, `$host`), which are always there, and minimal `svelte` and `svelte/store` modules, which are added only when no `svelte` package is installed. `.svelte.ts` rune modules are parsed as ordinary TypeScript.
 
 Svelte 4 (legacy, non-runes) components are fully covered - the Svelte 5 parser handles `export let`, `$:` reactive statements, `on:` handlers and `let:` directives unchanged.
 
@@ -234,4 +238,4 @@ Every run with `--tsTypes` on appends one record to `astgen_manifest.jsonl` in t
 
 Each source file becomes `<output>/<relative-path>.json` with the shape `{"fullName", "relativeName", "ast"}`, and each type-mapped file also gets `<relative-path>.typemap`. See [Output Formats](OUTPUT_FORMATS.md).
 
-`astgen --version` prints the AST format version (currently 4.8.0). It is not decorative: downstream frontends such as chen's `jssrc2cpg` fold it into their parse-cache fingerprint, so it must be bumped whenever the emitted AST or type shape changes. A stale version number means stale cached parses get silently reused, which is the one bug this contract exists to prevent.
+`astgen --version` prints the AST format version (currently 4.9.0). It is not decorative: downstream frontends such as chen's `jssrc2cpg` fold it into their parse-cache fingerprint, so it must be bumped whenever the emitted AST or type shape changes. A stale version number means stale cached parses get silently reused, which is the one bug this contract exists to prevent.

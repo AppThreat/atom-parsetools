@@ -92,7 +92,7 @@ if (
 // lib.esnext instead of lib.es2022 (ES2026 and proposal APIs such as
 // Map.prototype.getOrInsert and Promise.allKeyed are typed); and declaration
 // files with import attributes on ambient modules are parsed.
-const ASTGEN_VERSION = "4.8.0";
+const ASTGEN_VERSION = "4.9.0";
 
 const HELP_TEXT = `Options:
   -i, --src      Source directory                                 [default: "."]
@@ -1608,6 +1608,148 @@ const createVirtualTypeSource = (code) => {
   };
 };
 
+const COMPONENT_MODULE_MARKER = "export{}";
+
+/**
+ * Make a virtual source a module, so that the declarations of one component do
+ * not meet those of another in the global scope of a shared program. The marker
+ * goes into blank text ahead of the first script, which moves no offset; a
+ * source without such room gets it after its last character.
+ */
+const asModule = (virtual, code) => {
+  vueScriptTagRegex.lastIndex = 0;
+  const first = vueScriptTagRegex.exec(code);
+  let limit = virtual.length;
+  if (first) {
+    const content = first.index + first[0].indexOf(first[1] || "");
+    limit = content + virtual.slice(content).search(/[^ \r\n]|$/);
+  }
+  const blank = " ".repeat(COMPONENT_MODULE_MARKER.length);
+  for (let from = 0; ;) {
+    const at = virtual.indexOf(blank, from);
+    const end = at + blank.length;
+    if (at < 0 || end > limit) {
+      return `${virtual}\n;${COMPONENT_MODULE_MARKER}`;
+    }
+    if (end === virtual.length || /[\r\n]/.test(virtual[end])) {
+      return (
+        virtual.slice(0, at) + COMPONENT_MODULE_MARKER + virtual.slice(end)
+      );
+    }
+    if (virtual[end] === " ") {
+      // the statement needs its semicolon on a line that goes on
+      return `${virtual.slice(0, at)}${COMPONENT_MODULE_MARKER};${virtual.slice(end + 1)}`;
+    }
+    from = end;
+  }
+};
+
+// An ambient module declaration wins over an installed package, so the shims'
+// ones are only kept for a package the component cannot resolve.
+const shimsWithout = (shim, installed) =>
+  shim.replace(
+    /^declare module "([^"/]+)[^"]*" \{[\s\S]*?^\}\n/gm,
+    (block, name) => (installed.has(name) ? "" : block)
+  );
+
+/** Whether TypeScript's node_modules walk from `dir` finds the package. */
+const isInstalled = (dir, name) => {
+  let currentDir = dir;
+  while (true) {
+    const modules = join(currentDir, "node_modules");
+    if (
+      existsSync(join(modules, name, "package.json")) ||
+      existsSync(join(modules, "@types", name, "package.json"))
+    ) {
+      return true;
+    }
+    const parentDir = dirname(currentDir);
+    if (parentDir === currentDir) {
+      return false;
+    }
+    currentDir = parentDir;
+  }
+};
+
+/**
+ * The programs that type the components of a project: each script is a virtual
+ * source at `<file>.ts`, held in memory, so that its imports resolve from the
+ * component's directory with the project's options. A component whose
+ * `<file>.ts` name is taken on disk is left out. Returns the program of every
+ * other component, by file. There is one program per set of framework packages
+ * the components' directories can resolve, which is one for most projects.
+ */
+const createComponentPrograms = (files, projectFiles, src, typeProject) => {
+  const sources = new Map();
+  const sets = new Map();
+  for (const file of [...files].sort()) {
+    const path = resolve(file);
+    if ([".ts", ".tsx", ".d.ts"].some((ext) => existsSync(path + ext))) {
+      continue;
+    }
+    let code;
+    try {
+      code = readFileSync(path, "utf-8");
+    } catch {
+      continue;
+    }
+    const virtual = createVirtualTypeSource(code);
+    if (!virtual.hasScriptContent) {
+      continue;
+    }
+    const virtualPath = `${path.replaceAll("\\", "/")}.ts`;
+    sources.set(virtualPath, asModule(virtual.source, code));
+    const installed = ["vue", "svelte"].filter((name) =>
+      isInstalled(dirname(path), name)
+    );
+    const key = installed.join();
+    if (!sets.has(key)) {
+      sets.set(key, { installed: new Set(installed), components: [] });
+    }
+    sets.get(key).components.push({ file, virtualPath });
+  }
+
+  const programs = new Map();
+  for (const { installed, components } of sets.values()) {
+    const virtualFiles = new Map(sources);
+    const roots = components.map(({ virtualPath }) => virtualPath);
+    for (const [name, shim, extension] of [
+      ["vue-shims.d.ts", VUE_COMPILER_MACRO_SHIMS, ".vue"],
+      ["svelte-shims.d.ts", SVELTE_RUNE_SHIMS, ".svelte"]
+    ]) {
+      if (components.some(({ file }) => file.endsWith(extension))) {
+        const path = `${resolve(src).replaceAll("\\", "/")}/.atom-parsetools.${name}`;
+        virtualFiles.set(path, shimsWithout(shim, installed));
+        roots.push(path);
+      }
+    }
+    const program = createTsc(projectFiles, src, typeProject, {
+      files: virtualFiles,
+      roots
+    });
+    if (program) {
+      for (const { file, virtualPath } of components) {
+        programs.set(file, { program, virtualPath });
+      }
+    }
+  }
+  return programs;
+};
+
+/** The types of a component from its project's component program, if it has one. */
+const collectComponentTypes = (file, tsInstance) => {
+  try {
+    tsInstance.componentPrograms ??= tsInstance.createComponentPrograms();
+    const component = tsInstance.componentPrograms.get(file);
+    const sourceFile = component?.program.program.getSourceFile(
+      component.virtualPath
+    );
+    return sourceFile && component.program.collectTypes(sourceFile);
+  } catch {
+    return undefined;
+  }
+};
+
 /**
  * Type-check the virtual source with a throwaway program: the virtual file
  * plus the framework's shim declarations, both under a temp directory.
@@ -1641,8 +1783,9 @@ const collectTypesWithVirtualProgram = (
  * Collect types for a single-file component. The project program is tried
  * first: a `.vue`/`.svelte` path is normally absent from it, but a tsconfig
  * that maps the extension can make it resolvable, and that mapping is more
- * accurate than the virtual source. Otherwise fall back to type-checking the
- * position-preserving virtual source against the framework's shims.
+ * accurate than the virtual source. Then the project's component program, and
+ * when that cannot type the file, the position-preserving virtual source alone
+ * against the framework's shims.
  *
  * `.vue` and `.svelte` differ only in which shim declarations the checker
  * needs, so both go through here rather than through near-identical copies
@@ -1665,6 +1808,10 @@ const collectSfcSeenTypes = (
     } catch {
       // Ignore and continue with virtual source fallback below.
     }
+  }
+
+  if ((!seenTypes || seenTypes.size === 0) && tsInstance) {
+    seenTypes = collectComponentTypes(file, tsInstance);
   }
 
   if (!seenTypes || seenTypes.size === 0) {
@@ -2124,29 +2271,58 @@ const withAutomaticTypes = (options, src) => {
     : options;
 };
 
+// The configuration of the program that types components: the project's
+// options, rooted at the components' virtual sources and the project's
+// declaration files only.
+const componentProgramConfig = (rootNames, options, roots) => ({
+  rootNames: [
+    ...rootNames.filter((file) => /\.d\.[cm]?ts$/i.test(file)),
+    ...roots
+  ],
+  options:
+    options.moduleResolution === tsc.ModuleResolutionKind.Node10
+      ? {
+          ...options,
+          module: tsc.ModuleKind.ESNext,
+          moduleResolution: tsc.ModuleResolutionKind.Bundler
+        }
+      : options
+});
+
 /**
  * The program configuration for `srcFiles` under `src`. `program` describes the
  * program when the run has nested projects (see findTypeProjects): its
  * `configPath` replaces the search from `src`, which cannot find a referenced
  * tsconfig.app.json, and a file its configuration lists that belongs to
  * another project of the run is left to that project's program.
+ *
+ * With `components`, the configuration is that of the program for the
+ * project's components: the same options, rooted at `components.roots` and the
+ * project's declaration files only.
  */
-const createTscProgramConfig = (srcFiles, src, program = {}) => {
-  const detectedDefaultOptions = detectDefaultTscOptions(srcFiles, src);
+const createTscProgramConfig = (
+  srcFiles,
+  src,
+  program = {},
+  components = undefined
+) => {
+  // A component is only ever built by a bundler, so the NodeNext settings
+  // astgen detects for a project that sets none do not apply to it.
+  const detectedDefaultOptions = components
+    ? DEFAULT_TSC_OPTIONS
+    : detectDefaultTscOptions(srcFiles, src);
+  const config = (rootNames, options) =>
+    components
+      ? componentProgramConfig(rootNames, options, components.roots)
+      : { rootNames, options };
   const configPath = program.configPath ?? findTsConfig(src);
   if (!configPath) {
-    return {
-      rootNames: srcFiles,
-      options: withAutomaticTypes(detectedDefaultOptions, src)
-    };
+    return config(srcFiles, withAutomaticTypes(detectedDefaultOptions, src));
   }
 
   const configFile = tsc.readConfigFile(configPath, tsc.sys.readFile);
   if (configFile.error) {
-    return {
-      rootNames: srcFiles,
-      options: withAutomaticTypes(detectedDefaultOptions, src)
-    };
+    return config(srcFiles, withAutomaticTypes(detectedDefaultOptions, src));
   }
 
   const shouldRespectExplicitModuleSettings =
@@ -2179,9 +2355,9 @@ const createTscProgramConfig = (srcFiles, src, program = {}) => {
       !isOtherProjectsFile(file, program)
   );
   const rootNames = [...new Set([...srcFiles, ...configFileNames])].sort();
-  return {
+  return config(
     rootNames,
-    options: withAutomaticTypes(
+    withAutomaticTypes(
       {
         ...DEFAULT_TSC_OPTIONS,
         ...(shouldRespectExplicitModuleSettings ? {} : detectedDefaultOptions),
@@ -2190,7 +2366,7 @@ const createTscProgramConfig = (srcFiles, src, program = {}) => {
       },
       src
     )
-  };
+  );
 };
 
 // Per-file type-generation diagnostics, for finding which files and which
@@ -2301,10 +2477,31 @@ const instrumentTypeChecker = (typeChecker) => {
   return timing;
 };
 
-function createTsc(srcFiles, src, typeProject) {
+/** A compiler host that serves `files`, held in memory, on top of the disk. */
+const createOverlayHost = (options, files) => {
+  const host = tsc.createCompilerHost(options);
+  const { fileExists, readFile, realpath } = host;
+  host.fileExists = (file) => files.has(file) || fileExists(file);
+  host.readFile = (file) => files.get(file) ?? readFile(file);
+  if (realpath) {
+    host.realpath = (file) => (files.has(file) ? file : realpath(file));
+  }
+  return host;
+};
+
+function createTsc(srcFiles, src, typeProject, components) {
   try {
-    const tscConfig = createTscProgramConfig(srcFiles, src, typeProject);
-    const program = tsc.createProgram(tscConfig.rootNames, tscConfig.options);
+    const tscConfig = createTscProgramConfig(
+      srcFiles,
+      src,
+      typeProject,
+      components
+    );
+    const program = tsc.createProgram(
+      tscConfig.rootNames,
+      tscConfig.options,
+      components && createOverlayHost(tscConfig.options, components.files)
+    );
     const typeChecker = program.getTypeChecker();
     const seenTypes = new Map();
 
@@ -3078,7 +3275,14 @@ function createTsc(srcFiles, src, typeProject) {
       rootNames: tscConfig.rootNames,
       addType: addType,
       collectTypes: collectTypesWithTiming,
-      seenTypes: seenTypes
+      seenTypes: seenTypes,
+      createComponentPrograms: () =>
+        createComponentPrograms(
+          srcFiles.filter((file) => /\.(?:vue|svelte)$/.test(file)),
+          srcFiles,
+          src,
+          typeProject
+        )
     };
   } catch (err) {
     return undefined;
