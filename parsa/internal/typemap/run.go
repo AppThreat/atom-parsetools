@@ -131,6 +131,14 @@ func ResolveWorkers(env string, files int) int {
 	return n
 }
 
+// result is what typing one file added to the report.
+type result struct {
+	keys, gaveUp, recovered int
+	retriedByName           int
+	work, ms                int64
+	diag                    *FileReport
+}
+
 // Run types every file astgen would type and writes <output>/<relative>.typemap.
 func Run(ctx context.Context, o Options) (*Report, error) {
 	t0 := time.Now()
@@ -175,19 +183,14 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 	typeProjects := FindTypeProjects(projectFiles, src)
 	nested := len(typeProjects.Projects) > 0
 
-	type result struct {
-		keys, gaveUp, recovered int
-		retriedByName           int
-		work, ms                int64
-		diag                    *FileReport
-	}
 	var results []result
 	var rels []string
 	var files []string
-	var rebuilds atomic.Int64
 	var last *Setup
+	var componentGroups []componentGroup
 	watch := NewWatch(o.Budget)
 	defer watch.Close()
+	run := &typing{ctx: ctx, watch: watch, budget: o.Budget, probe: probeOnce(o.HeapProbe, &probeMu), outDir: outDir, workers: workers}
 
 	// expandSrcFilesWithRootNames: the typed set also holds the files the root configuration lists
 	// under the source root, by real path as well as by name.
@@ -242,7 +245,7 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 		if g.Program != nil && g.Program.Src != "" {
 			gsrc = g.Program.Src
 		}
-		setup, err := safeBuildSetup(gsrc, g.ProjectFiles, disc, min(FixedCheckers, max(1, len(g.ProjectFiles))), g.Program)
+		setup, err := safeBuildSetup(gsrc, g.ProjectFiles, disc, min(FixedCheckers, max(1, len(g.ProjectFiles))), g.Program, nil)
 		if err != nil {
 			if gi == 0 {
 				return rep, err
@@ -283,79 +286,38 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 		}
 		logf("program ready: %d root files, %d to type, %d checkers, %d at a time, %d ms", len(setup.RootNames), len(targets), FixedCheckers, workers, time.Since(t0).Milliseconds())
 
-		gresults := make([]result, len(targets))
-		// Deterministic schedule. The pool ties every file to one checker, so the files are grouped by
-		// that checker first (taking and releasing the checker at once), and each checker then types
-		// its files one after the other in sorted order. A checker's answers can depend on what it
-		// resolved before (a circular reference is cut at a different place), so the order of the files
-		// on a checker must not depend on timing. Handing files to whichever goroutine is free, as a
-		// work queue does, changes that order from run to run.
-		byChecker := map[*checker.Checker][]int{}
-		var order []*checker.Checker
-		for i, sf := range targets {
-			c, done := setup.Program.GetTypeCheckerForFileExclusive(ctx, sf)
-			done()
-			if _, ok := byChecker[c]; !ok {
-				order = append(order, c)
-			}
-			byChecker[c] = append(byChecker[c], i)
-		}
-		var wg sync.WaitGroup
-		slots := make(chan struct{}, workers) // at most `workers` checkers type files at the same time
-		for _, c := range order {
-			list := byChecker[c]
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				slots <- struct{}{}
-				defer func() { <-slots }()
-				cur := setup
-				for n, i := range list {
-					if watch.Capped() {
-						gresults[i] = result{diag: &FileReport{File: grels[i], Reason: ReasonCap, Detail: "not typed: the run went over its memory cap"}}
-						continue
-					}
-					sf := targets[i]
-					if cur != setup {
-						sf = cur.Program.GetSourceFile(rootedFile(filepath.ToSlash(string(targets[i].FileName()))))
-						if sf == nil {
-							gresults[i] = result{diag: &FileReport{File: grels[i], Reason: "missing", Detail: "the file is not in the rebuilt program"}}
-							continue
-						}
-					}
-					k, st, d, tainted := typeFile(ctx, cur, watch, o.Budget, probeOnce(o.HeapProbe, &probeMu), sf, filepath.FromSlash(grels[i]), outDir, grels[i])
-					gresults[i] = result{keys: k, gaveUp: st.gaveUp, recovered: st.recovered, retriedByName: st.retriedByName, work: st.work, ms: st.ms, diag: d}
-					if tainted && n+1 < len(list) && !watch.Capped() {
-						// The checker was stopped inside a query and may hold half built state. The rest of its
-						// files go to a fresh single checker program.
-						next, err := safeBuildSetup(gsrc, g.ProjectFiles, disc, 1, g.Program)
-						if err != nil {
-							for _, j := range list[n+1:] {
-								gresults[j] = result{diag: &FileReport{File: grels[j], Reason: "rebuild-failed", Detail: err.Error()}}
-							}
-							return
-						}
-						rebuilds.Add(1)
-						cur = next
-					}
-				}
-			}()
-		}
-		wg.Wait()
+		gresults := run.typeTargets(setup, targets, grels, false, func() (*Setup, error) {
+			return safeBuildSetup(gsrc, g.ProjectFiles, disc, 1, g.Program, nil)
+		})
 		results = append(results, gresults...)
 		rels = append(rels, grels...)
 		rep.Typed += len(targets)
 		last = setup
+		var owned []string
+		for _, f := range g.Files {
+			if isComponentFile(f) {
+				owned = append(owned, f)
+			}
+		}
+		if len(owned) > 0 {
+			componentGroups = append(componentGroups, componentGroup{src: gsrc, files: owned, projectFiles: g.ProjectFiles, program: g.Program})
+		}
 	}
 
-	// .vue and .svelte files are not part of the program (no source file has their extension): their
-	// script blocks are typed from a virtual source in a throwaway program, as astgen does.
+	// .vue and .svelte files are not part of the program (no source file has their extension). The
+	// script blocks of a project's components are typed by a second program; a component that program
+	// cannot type is typed alone, from a virtual source in a throwaway program.
 	var sfcFiles []string
 	for _, f := range files {
-		if strings.HasSuffix(f, ".vue") || strings.HasSuffix(f, ".svelte") {
+		if isComponentFile(f) {
 			sfcFiles = append(sfcFiles, f)
 		}
 	}
+	if os.Getenv("TYPEMAP_HEAP_PROFILE") == "" {
+		last = nil // the project programs are not needed any more
+	}
+	typed, warnings := run.typeComponents(src, sfcFiles, componentGroups, disc)
+	rep.Warnings = append(rep.Warnings, warnings...)
 	sfcResults := make([]result, len(sfcFiles))
 	sfcWorkers := workers
 	if sfcWorkers > 4 {
@@ -390,8 +352,12 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 			}
 		}()
 	}
-	for i := range sfcFiles {
-		sfcJobs <- i
+	for i, f := range sfcFiles {
+		if r, ok := typed[f]; ok {
+			sfcResults[i] = r
+		} else {
+			sfcJobs <- i
+		}
 	}
 	close(sfcJobs)
 	sfcWG.Wait()
@@ -400,7 +366,7 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 		rels = append(rels, filepath.ToSlash(mustRel(src, sfcFiles[i])))
 	}
 
-	rep.Rebuilds = int(rebuilds.Load())
+	rep.Rebuilds = int(run.rebuilds.Load())
 	rep.Typed += len(sfcFiles)
 	if path := os.Getenv("TYPEMAP_HEAP_PROFILE"); path != "" { // diagnostic: heap profile while the program is still alive
 		runtime.GC()
@@ -467,6 +433,137 @@ func probeOnce(f func(uint64), mu *sync.Mutex) func(uint64) {
 	}
 }
 
+// typing is what the programs of one run share.
+type typing struct {
+	ctx      context.Context
+	watch    *Watch
+	budget   Budget
+	probe    func(uint64)
+	outDir   string
+	workers  int
+	rebuilds atomic.Int64
+}
+
+// typeTargets types the files of one program and writes their maps under the names in grels. With
+// component, the files are the virtual sources of components. rebuild gives a single checker program
+// of the same files, for the files that follow one that left its checker half way through a query.
+func (t *typing) typeTargets(setup *Setup, targets []*ast.SourceFile, grels []string, component bool, rebuild func() (*Setup, error)) []result {
+	gresults := make([]result, len(targets))
+	// Deterministic schedule. The pool ties every file to one checker, so the files are grouped by
+	// that checker first (taking and releasing the checker at once), and each checker then types
+	// its files one after the other in sorted order. A checker's answers can depend on what it
+	// resolved before (a circular reference is cut at a different place), so the order of the files
+	// on a checker must not depend on timing. Handing files to whichever goroutine is free, as a
+	// work queue does, changes that order from run to run.
+	byChecker := map[*checker.Checker][]int{}
+	var order []*checker.Checker
+	for i, sf := range targets {
+		c, done := setup.Program.GetTypeCheckerForFileExclusive(t.ctx, sf)
+		done()
+		if _, ok := byChecker[c]; !ok {
+			order = append(order, c)
+		}
+		byChecker[c] = append(byChecker[c], i)
+	}
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, t.workers) // at most `workers` checkers type files at the same time
+	for _, c := range order {
+		list := byChecker[c]
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			cur := setup
+			for n, i := range list {
+				if t.watch.Capped() {
+					gresults[i] = result{diag: &FileReport{File: grels[i], Reason: ReasonCap, Detail: "not typed: the run went over its memory cap"}}
+					continue
+				}
+				sf := targets[i]
+				if cur != setup {
+					sf = cur.Program.GetSourceFile(rootedFile(filepath.ToSlash(string(targets[i].FileName()))))
+					if sf == nil {
+						gresults[i] = result{diag: &FileReport{File: grels[i], Reason: "missing", Detail: "the file is not in the rebuilt program"}}
+						continue
+					}
+				}
+				k, st, d, tainted := typeFile(t.ctx, cur, t.watch, t.budget, t.probe, sf, filepath.FromSlash(grels[i]), t.outDir, grels[i], component)
+				gresults[i] = result{keys: k, gaveUp: st.gaveUp, recovered: st.recovered, retriedByName: st.retriedByName, work: st.work, ms: st.ms, diag: d}
+				if tainted && n+1 < len(list) && !t.watch.Capped() {
+					// The checker was stopped inside a query and may hold half built state. The rest of its
+					// files go to a fresh single checker program.
+					next, err := rebuild()
+					if err != nil {
+						for _, j := range list[n+1:] {
+							gresults[j] = result{diag: &FileReport{File: grels[j], Reason: "rebuild-failed", Detail: err.Error()}}
+						}
+						return
+					}
+					t.rebuilds.Add(1)
+					cur = next
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	return gresults
+}
+
+// componentGroup is the components one project owns and what its program is built from.
+type componentGroup struct {
+	src                 string
+	files, projectFiles []string
+	program             *ProgramSpec
+}
+
+// typeComponents types the components with one program per project. It returns the results of the
+// components it typed; the others, those of a program that could not be built and those the checker
+// failed on, are left to be typed alone.
+func (t *typing) typeComponents(src string, files []string, groups []componentGroup, disc *Discovery) (typed map[string]result, warnings []string) {
+	typed = map[string]result{}
+	all := loadComponents(files)
+	for _, g := range groups {
+		var owned []string
+		for _, f := range g.files {
+			if _, ok := all[f]; ok {
+				owned = append(owned, f)
+			}
+		}
+		for _, set := range componentSets(owned) {
+			if t.watch.Capped() {
+				return typed, warnings
+			}
+			comp := set.program(g.src, all)
+			build := func(checkers int) (*Setup, error) {
+				return safeBuildSetup(g.src, g.projectFiles, disc, checkers, g.program, comp)
+			}
+			setup, err := build(min(FixedCheckers, len(set.files)))
+			if err != nil {
+				warnings = append(warnings, "components: "+err.Error())
+				continue
+			}
+			var targets []*ast.SourceFile
+			var rels, found []string
+			for _, f := range set.files {
+				if sf := setup.Program.GetSourceFile(rootedFile(all[f].virtual)); sf != nil {
+					targets = append(targets, sf)
+					rels = append(rels, filepath.ToSlash(mustRel(src, f)))
+					found = append(found, f)
+				}
+			}
+			for i, r := range t.typeTargets(setup, targets, rels, true, func() (*Setup, error) { return build(1) }) {
+				if d := r.diag; d != nil && (d.Reason == "panic" || d.Reason == "missing" || d.Reason == "rebuild-failed") {
+					warnings = append(warnings, "components: "+d.File+" is typed alone: "+d.Reason+" "+d.Detail)
+					continue
+				}
+				typed[found[i]] = r
+			}
+		}
+	}
+	return typed, warnings
+}
+
 // safeTypeSFC is typeSFC with a panic turned into an error, so one component cannot end the run.
 func safeTypeSFC(ctx context.Context, file string, b Budget, w *Watch) (seen map[int]string, spans map[Span]string, st fileStats, why string, err error) {
 	defer func() {
@@ -477,14 +574,14 @@ func safeTypeSFC(ctx context.Context, file string, b Budget, w *Watch) (seen map
 	return typeSFC(ctx, file, b, w)
 }
 
-// safeBuildSetup is BuildSetup with a panic in the checker's program code turned into an error.
-func safeBuildSetup(src string, projectFiles []string, disc *Discovery, checkers int, spec *ProgramSpec) (s *Setup, err error) {
+// safeBuildSetup is buildSetup with a panic in the checker's program code turned into an error.
+func safeBuildSetup(src string, projectFiles []string, disc *Discovery, checkers int, spec *ProgramSpec, comp *componentProgram) (s *Setup, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			s, err = nil, fmt.Errorf("building the program panicked: %v", r)
 		}
 	}()
-	return BuildSetup(src, projectFiles, disc, checkers, spec)
+	return buildSetup(src, projectFiles, disc, checkers, spec, comp)
 }
 
 // typeFile types one file with its own exclusive checker and writes its map. An interrupt (a time
@@ -495,7 +592,7 @@ func safeBuildSetup(src string, projectFiles []string, disc *Discovery, checkers
 // recovered tree whose node positions are its own invention (Flow annotations, do expressions,
 // re-export defaults), and the type map is read through Babel's offsets, so an entry could name a
 // position Babel has no node for. Such a file is reported as syntax-not-parsed instead.
-func typeFile(ctx context.Context, s *Setup, w *Watch, b Budget, probe func(uint64), sf *ast.SourceFile, rel, outDir, relSlash string) (keys int, st fileStats, diag *FileReport, tainted bool) {
+func typeFile(ctx context.Context, s *Setup, w *Watch, b Budget, probe func(uint64), sf *ast.SourceFile, rel, outDir, relSlash string, component bool) (keys int, st fileStats, diag *FileReport, tainted bool) {
 	start := time.Now()
 	defer func() {
 		if r := recover(); r != nil {
@@ -504,8 +601,13 @@ func typeFile(ctx context.Context, s *Setup, w *Watch, b Budget, probe func(uint
 			tainted = true
 		}
 	}()
-	notes := inspectText(sf.Text())
-	if len(notes) == 0 {
+	// A component's text is a virtual source; like the typing of a component alone, it is typed
+	// whatever the parser says about it.
+	var notes []note
+	if !component {
+		notes = inspectText(sf.Text())
+	}
+	if !component && len(notes) == 0 {
 		// what the text itself says about the file (binary content, broken encoding) names the
 		// reason; only a file that looks like source yet does not parse is syntax-not-parsed
 		if parseDiags := sf.Diagnostics(); len(parseDiags) > 0 {
@@ -527,7 +629,7 @@ func typeFile(ctx context.Context, s *Setup, w *Watch, b Budget, probe func(uint
 	if !b.KeepPrinterCaches {
 		defer c.ReleasePrinterCaches() // see budget.go: this halves the heap on outline and angular-realworld
 	}
-	bom := hasUTF8BOM(string(sf.FileName()))
+	bom := !component && hasUTF8BOM(string(sf.FileName())) // a mark is a space in a virtual source
 	u := newUnit(c, sf, NewOffsets(sf.Text(), bom))
 	u.builderCalls = b.BuilderCalls
 	u.slot = slot

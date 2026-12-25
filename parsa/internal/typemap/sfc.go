@@ -77,10 +77,9 @@ func VirtualSource(code string) (source string, hasScript bool) {
 	return string(utf16.Decode(out)), hasScript
 }
 
-// typeSFC is collectSfcSeenTypes for a file that is not in the project program (a .vue or .svelte
-// path never is): type the virtual source with a throwaway program next to the framework's shim
-// declarations, both in a temporary directory, as astgen does. It returns the type map, nil when
-// the file has no script content.
+// typeSFC types a component alone, when the components' program cannot: it types the virtual source
+// with a throwaway program next to the framework's shim declarations, both in a temporary directory,
+// as astgen does. It returns the type map, nil when the file has no script content.
 func typeSFC(ctx context.Context, file string, b Budget, w *Watch) (seen map[int]string, spans map[Span]string, st fileStats, diag string, err error) {
 	data, err := os.ReadFile(file)
 	if err != nil {
@@ -114,7 +113,7 @@ func typeSFC(ctx context.Context, file string, b Budget, w *Watch) (seen map[int
 	}
 	vfile, sfile = filepath.Join(real, filepath.Base(vfile)), filepath.Join(real, shimName)
 	disc := NewDiscovery(Env{})
-	setup, err := safeBuildSetup(real, []string{vfile, sfile}, disc, 1, nil)
+	setup, err := safeBuildSetup(real, []string{vfile, sfile}, disc, 1, nil, nil)
 	if err != nil {
 		return nil, nil, st, "", err
 	}

@@ -121,7 +121,7 @@ try {
     assert.equal(usage.status, 1);
     assert.equal(usage.stderr.trim(), USAGE);
   }
-  assert.equal(parsetools(["astgen", "--version"]).stdout.trim(), "4.8.0");
+  assert.equal(parsetools(["astgen", "--version"]).stdout.trim(), "4.9.0");
   assert.equal(parsetools(["phpastgen", "--version"]).stdout.trim(), "2.1.0");
   // exit codes pass through
   const missing = parsetools(["scalasem", join(temp, "missing")]);

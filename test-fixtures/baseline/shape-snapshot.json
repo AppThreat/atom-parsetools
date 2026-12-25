@@ -10774,11 +10774,13 @@
         "VariableDeclarator": 2
       },
       "typemap": {
+        "30": "(userId: string) => Promise<import(\"./types\").Profile>",
         "76": "string",
         "85": "\"u-42\"",
         "92": "string",
-        "107": "T",
-        "124": "T",
+        "107": "Promise<import(\"./types\").Profile>",
+        "124": "Promise<import(\"./types\").Profile>",
+        "133": "Promise<import(\"./types\").Profile>",
         "146": "string"
       }
     },
@@ -10856,7 +10858,7 @@
         "VariableDeclarator": 4
       },
       "typemap": {
-        "30": "(fn: () => void | (() => void)) => void",
+        "30": "<T>(fn: () => (T extends Function ? never : T) | Promise<T extends Function ? never : T> | (() => any)) => void",
         "68": "CounterProps",
         "87": "number | undefined",
         "97": "number",
@@ -10954,6 +10956,10 @@
         "VariableDeclarator": 5
       },
       "typemap": {
+        "30": "(node: Element, { delay, duration, easing }?: import(\"svelte/transition\").FadeParams | undefined) => import(\"svelte/transition\").TransitionConfig",
+        "36": "(node: Element, { delay, duration, easing, x, y, opacity }?: import(\"svelte/transition\").FlyParams | undefined) => import(\"svelte/transition\").TransitionConfig",
+        "79": "(node: HTMLElement, options: { text: string; }) => { destroy(): void; }",
+        "129": "PanelState",
         "168": "{ visible?: boolean; panels: PanelState[]; }",
         "170": "boolean",
         "180": "boolean",
@@ -11100,8 +11106,8 @@
         "VariableDeclarator": 3
       },
       "typemap": {
-        "30": "<T = any>() => (type: string, detail?: any) => void",
-        "53": "(fn: () => void | (() => void)) => void",
+        "30": "<EventMap extends Record<string, any> = any>() => import(\"svelte\").EventDispatcher<EventMap>",
+        "53": "<T>(fn: () => (T extends Function ? never : T) | Promise<T extends Function ? never : T> | (() => any)) => void",
         "236": "number",
         "248": "number",
         "264": "Array<string>",
@@ -11113,8 +11119,8 @@
         "319": "boolean",
         "336": "boolean",
         "345": "number",
-        "365": "(type: string, detail?: any) => void",
-        "376": "(type: string, detail?: any) => void",
+        "365": "import(\"svelte\").EventDispatcher<{ crossed: { total: number; }; }>",
+        "376": "import(\"svelte\").EventDispatcher<{ crossed: { total: number; }; }>",
         "398": "{ crossed: { total: number; }; }",
         "400": "{ total: number; }",
         "409": "{ total: number; }",
@@ -11123,7 +11129,7 @@
         "436": "void",
         "445": "() => void",
         "460": "void",
-        "471": "void",
+        "471": "boolean",
         "480": "string",
         "491": "{ total: any; }",
         "510": "void",
@@ -11175,6 +11181,7 @@
         "VariableDeclarator": 1
       },
       "typemap": {
+        "35": "Row",
         "67": "{ rows: Row[]; }",
         "69": "Array<Row>",
         "77": "{ rows: Row[]; }",
@@ -11188,10 +11195,12 @@
         "137": "number",
         "157": "{ (callbackfn: (previousValue: Row, currentValue: Row, currentIndex: number, array: Array<Row>) => Row): Row; (callbackfn: (previousValue: Row, currentValue: Row, currentIndex: number, array: Array<Row>) => Row, initialValue: Row): Row; <U>(callbackfn: (previousValue: U, currentValue: Row, currentIndex: number, array: Array<Row>) => U, initialValue: U): U; }",
         "162": "{ (callbackfn: (previousValue: Row, currentValue: Row, currentIndex: number, array: Array<Row>) => Row): Row; (callbackfn: (previousValue: Row, currentValue: Row, currentIndex: number, array: Array<Row>) => Row, initialValue: Row): Row; <U>(callbackfn: (previousValue: U, currentValue: Row, currentIndex: number, array: Array<Row>) => U, initialValue: U): U; }",
-        "170": "Row",
+        "169": "number",
+        "170": "number",
         "175": "Row",
-        "183": "Row",
-        "189": "Row",
+        "183": "number",
+        "189": "number",
+        "193": "number",
         "200": "number"
       }
     },
@@ -11247,6 +11256,7 @@
         "220": "string",
         "240": "string",
         "249": "string",
+        "367": "Person",
         "402": "{ person: Person; }",
         "404": "Person",
         "414": "{ person: Person; }",
@@ -11257,7 +11267,9 @@
         "466": "string",
         "475": "string",
         "486": "Person",
-        "500": "Person"
+        "493": "string",
+        "500": "Person",
+        "507": "string"
       }
     },
     "snippet-render.svelte": {
@@ -11298,6 +11310,7 @@
         "VariableDeclarator": 1
       },
       "typemap": {
+        "35": "Item",
         "68": "{ items: Item[]; }",
         "70": "Array<Item>",
         "79": "{ items: Item[]; }",
@@ -11466,6 +11479,7 @@
         "VariableDeclarator": 1
       },
       "typemap": {
+        "172": "Note",
         "205": "{ note: Note; }",
         "207": "Note",
         "215": "{ note: Note; }",
