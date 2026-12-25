@@ -1,0 +1,41 @@
+CHANGELOG.md
+  s_bb8eba3b7c24e4::t_e91c15303950b9 7-26
+astgen.js
+  s_bb8eba3b7c24e4::t_34103cf179b6ed 95,1611-1752,1786-1788,1813-1816,2274-2291,2298-2301,2303-2317,2320,2325,2358,2360,2369,2480-2492,2494-2504,3278-3285
+docs/ASTGEN.md
+  s_bb8eba3b7c24e4::t_b5ab1f03d04f9a 103-107,121,241
+package.json
+  s_bb8eba3b7c24e4::t_0a2adea2fc9ab1 9
+parsa/internal/typemap/components.go
+  s_bb8eba3b7c24e4::t_caaa29b43f16f3 1-218
+parsa/internal/typemap/components_test.go
+  s_bb8eba3b7c24e4::t_61b7d2ddef00e9 1-244
+parsa/internal/typemap/program.go
+  s_bb8eba3b7c24e4::t_c02826b7c48bcf 396-401,403-407,412,469-479
+parsa/internal/typemap/run.go
+  s_bb8eba3b7c24e4::t_0e33b797541539 134-141,190,193,248,289-291,296-304,307-309,312,316-320,355-360,369,436-566,577-578,584,595,604-610,632
+parsa/internal/typemap/sfc.go
+  s_bb8eba3b7c24e4::t_e0c6b413aac771 80-82,116
+test-fixtures/astgen-sfc-project-types-regression.js
+  s_bb8eba3b7c24e4::t_01909e0e81229f 1-156
+test-fixtures/baseline/shape-snapshot.json
+  s_bb8eba3b7c24e4::t_864b76d79976a8 10777,10781-10783,10861,10959-10962,11109-11110,11122-11123,11132,11184,11198-11199,11201-11203,11259,11270-11272,11313,11482
+test-fixtures/executable-unit.js
+  s_bb8eba3b7c24e4::t_70de702ed0d4fb 124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "13c8085acacd483ca296338cf0c0d0e38e496534",
+  "prompts": {},
+  "sessions": {
+    "s_bb8eba3b7c24e4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "97122f98-9f19-408a-bf71-412b694e258d",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Team AppThreat <cloud@appthreat.com>"
+    }
+  }
+}
