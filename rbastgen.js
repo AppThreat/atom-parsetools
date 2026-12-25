@@ -35,18 +35,19 @@ export const PARENT_NODE_PLUGINS_HOME = IS_EXECUTABLE
       "node_modules",
       "@appthreat",
       "atom-parsetools",
-      "plugins"
+      "plugins",
     );
 // Ruby versions needed
-const RUBY_VERSIONS_NEEDED = ["3.4.x", "4.0.x"];
+const RUBY_VERSIONS_NEEDED = ["3.4.x", "4.0.x", "4.1.x"];
 
 /**
  * The vendored bundle is a plain gem repository of pure-Ruby gems, exposed to the child through
  * GEM_PATH rather than through the standalone loader bundler generates. That loader resolves its
  * paths with Gem.ruby_api_version, which pinned the whole package to the one Ruby ABI it was built
  * with; GEM_PATH does not care, so a single build serves every supported Ruby. prism and racc are
- * deliberately not vendored: they carry C extensions and are default gems in all supported Rubies,
- * so the runtime's own copies are used, and the grammar level follows the runtime's prism.
+ * deliberately not vendored: they carry C extensions and every supported Ruby comes with both (prism
+ * as a default gem up to 4.0 and a bundled gem from 4.1, racc as a bundled gem), so the runtime's own
+ * copies are used, and the grammar level follows the runtime's prism.
  *
  * @returns {string | undefined} path of the bundle/ruby directory
  */
@@ -104,12 +105,33 @@ export function generatorScript(bundle) {
   return { script: undefined, loadPaths: [] };
 }
 
+/**
+ * The environment without what `bundle exec` adds to load the caller's bundle: the
+ * `-r.../bundler/setup` in RUBYOPT, and BUNDLER_SETUP, which RubyGems requires by itself. With
+ * either, the child can load only the gems of the caller's Gemfile, so the vendored parser is not
+ * found and nothing is parsed.
+ *
+ * @param {Object} env environment of the run
+ * @returns {Object} a copy of env
+ */
+export function withoutBundlerSetup(env) {
+  const { BUNDLER_SETUP, ...rest } = env;
+  if (rest.RUBYOPT) {
+    rest.RUBYOPT = rest.RUBYOPT.split(/\s+/)
+      .filter(
+        (option) => !/^-r(.*[/\\])?bundler[/\\]setup(\.rb)?$/.test(option),
+      )
+      .join(" ");
+  }
+  return rest;
+}
+
 // `timeout` must be a number: spawnSync throws ERR_INVALID_ARG_TYPE on the raw string an
 // environment variable gives us. Unset or unparseable means no timeout.
 function spawnTimeout() {
   const timeout = Number.parseInt(
     process.env.ATOM_TIMEOUT || process.env.ASTGEN_TIMEOUT,
-    10
+    10,
   );
   return Number.isNaN(timeout) ? undefined : timeout;
 }
@@ -157,14 +179,14 @@ export function rubyExcludeRoot(argvs) {
 function isSupportedRuby(rubyPath, env) {
   const result = spawnSync(rubyPath, ["--version"], {
     encoding: "utf-8",
-    env
+    env,
   });
   if (result.status !== 0 || result.error || !result.stdout) {
     return false;
   }
   const versionStr = result.stdout.trim().replaceAll("\r", "");
   return RUBY_VERSIONS_NEEDED.some((needed) =>
-    versionStr.startsWith(`ruby ${needed.replaceAll(".x", ".")}`)
+    versionStr.startsWith(`ruby ${needed.replaceAll(".x", ".")}`),
   );
 }
 
@@ -174,7 +196,7 @@ function main(argvs) {
   const { script, loadPaths } = generatorScript(bundle);
   if (!script || !existsSync(script)) {
     console.warn(
-      `ruby_ast_gen was not found under ${PLUGINS_HOME}. Reinstall @appthreat/atom-parsetools, or set RUBY_ASTGEN_BIN to the exe/ruby_ast_gen of a ruby_ast_gen checkout.`
+      `ruby_ast_gen was not found under ${PLUGINS_HOME}. Reinstall @appthreat/atom-parsetools, or set RUBY_ASTGEN_BIN to the exe/ruby_ast_gen of a ruby_ast_gen checkout.`,
     );
     return false;
   }
@@ -184,9 +206,7 @@ function main(argvs) {
     rubyArgs.push("-I", loadPath);
   }
   rubyArgs.push(script, ...rubyPathArguments(argvs));
-  const env = {
-    ...process.env
-  };
+  const env = withoutBundlerSetup(process.env);
   // Appending keeps the caller's repositories reachable, so a newer prism installed on the machine
   // still wins and raises the grammar level.
   const gemPath = gemPaths(bundle);
@@ -195,7 +215,7 @@ function main(argvs) {
   }
   if (gemPath.length) {
     // GEM_PATH replaces the directories Ruby searches, except the one it installs gems into. Where
-    // that is not its own directory, as with a GEM_HOME, racc and prism were not found. The trailing
+    // that is not its own directory, as with a GEM_HOME, racc and prism are not found. The trailing
     // separator makes Ruby search its default directories as well.
     env.GEM_PATH = `${gemPath.join(delimiter)}${delimiter}`;
   }
@@ -218,17 +238,17 @@ function main(argvs) {
   // Nothing is spawned when the lookup finds no Ruby.
   const resolvedRuby = resolveCommandPath(rubyCmd, {
     excludeRoot: rubyExcludeRoot(argvs),
-    pathEnv: env.PATH
+    pathEnv: env.PATH,
   });
   if (!resolvedRuby) {
     console.warn(
-      `${RUBY_NOT_FOUND} Set the environment variable "ATOM_RUBY_HOME" to the install directory. Supported versions: ${RUBY_VERSIONS_NEEDED}`
+      `${RUBY_NOT_FOUND} Set the environment variable "ATOM_RUBY_HOME" to the install directory. Supported versions: ${RUBY_VERSIONS_NEEDED}`,
     );
     return false;
   }
   if (!isSupportedRuby(resolvedRuby, env)) {
     console.warn(
-      `Ruby is not installed! Set the environment variable "ATOM_RUBY_HOME" to the install directory. Supported versions: ${RUBY_VERSIONS_NEEDED}`
+      `Ruby is not installed! Set the environment variable "ATOM_RUBY_HOME" to the install directory. Supported versions: ${RUBY_VERSIONS_NEEDED}`,
     );
     return false;
   }
@@ -239,7 +259,7 @@ function main(argvs) {
     stdio: "inherit",
     stderr: "inherit",
     env,
-    timeout: spawnTimeout()
+    timeout: spawnTimeout(),
   });
 }
 exitWithSupervisor();

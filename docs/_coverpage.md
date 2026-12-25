@@ -12,7 +12,7 @@ Turn source trees into **AST JSON**, **TypeScript type maps**, and **semantic sl
 
 - Parse JavaScript, TypeScript, Vue, Svelte, Astro, Ember, and HTML projects with Babel 8, Hermes, and parsa's native type maps
 - Batch-parse PHP 8.0 through 8.5 with a vendored nikic/php-parser, no Composer install required
-- Generate Ruby ASTs from a vendored, pure-Ruby bundle that runs on Ruby 3.4 and 4.0
+- Generate Ruby ASTs from a vendored, pure-Ruby bundle that runs on Ruby 3.4, 4.0 and 4.1
 - Extract semantic slices and Play routes from Scala projects through the TASTy inspector and SemanticDB
 
 ## Choose your path

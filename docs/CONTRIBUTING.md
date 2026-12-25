@@ -31,7 +31,7 @@ Per-file failure is not fatal. Batch tools report, count, and continue. A change
 
 Provenance travels with output. New generators record their backend, generator version, and language runtime version in the manifest and ideally per file, the way rbastgen does, so output can be compared across machines.
 
-Pure-Ruby only in the bundle. Nothing with a C extension may be vendored; the build fails if one survives. Gems that are default gems in every supported Ruby are used from the runtime instead.
+Pure-Ruby only in the bundle. Nothing with a C extension may be vendored; the build fails if one survives. Gems with C extensions that come with every supported Ruby, as default or bundled gems, are used from the runtime instead.
 
 ## Testing an unreleased engine
 

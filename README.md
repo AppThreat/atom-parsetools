@@ -157,7 +157,7 @@ when a file fails, `phpastgen_diagnostics.jsonl`. Details are in the [phpastgen 
 
 ### rbastgen
 
-`rbastgen` needs Ruby 3.4.x or 4.0.x on the `PATH`, or `ATOM_RUBY_HOME` pointing at an install. The
+`rbastgen` needs Ruby 3.4.x, 4.0.x or 4.1.x on the `PATH`, or `ATOM_RUBY_HOME` pointing at an install. The
 gem and its pure-Ruby dependencies are bundled under `plugins/rubyastgen`, so nothing has to be
 installed with `gem`, and one build of this package runs under every supported Ruby: the bundle
 reaches the interpreter through `GEM_PATH` rather than bundler's standalone loader, which resolved

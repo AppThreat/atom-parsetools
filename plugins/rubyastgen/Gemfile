@@ -3,11 +3,12 @@
 source "https://rubygems.org"
 
 # Only pure-Ruby gems are vendored: rbastgen puts these on the load path directly, so the bundle
-# works under every supported Ruby ABI. prism and racc are deliberately absent — both are default
-# gems in Ruby 3.4+ and 4.0+, and their C extensions are built per ABI, which is what locked the
-# published bundle to the single Ruby version it was built with.
+# works under every supported Ruby ABI. prism and racc are deliberately absent: every supported Ruby
+# comes with both (prism as a default gem up to 4.0 and a bundled gem from 4.1, racc as a bundled
+# gem), and their C extensions are built per ABI, which would lock the published bundle to the single
+# Ruby version it was built with.
 group :frontend do
-    gem "ruby_ast_gen", github: 'appthreat/ruby_ast_gen', ref: 'f1ab9690dc5aac42cc607b54c820c7953fd3e044'
+    gem "ruby_ast_gen", github: 'appthreat/ruby_ast_gen', ref: '41d6ea8d162f5320a1e7c57015de7d623f7acca5'
     gem "parser", "~> 3.3.14.0"
     gem "ostruct", "~> 0.6.3"
 end

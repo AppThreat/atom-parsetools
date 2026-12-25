@@ -7,7 +7,7 @@ Generate Ruby ASTs, see which files discovery actually finds in a Ruby project, 
 ## Pre-requisites
 
 ```text
-Ruby 3.4.x or 4.0.x on the PATH (or ATOM_RUBY_HOME pointing at an install)
+Ruby 3.4.x, 4.0.x or 4.1.x on the PATH (or ATOM_RUBY_HOME pointing at an install)
 atom-parsetools installed
 ```
 

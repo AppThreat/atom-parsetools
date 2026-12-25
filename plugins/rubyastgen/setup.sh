@@ -1,6 +1,9 @@
 #! /usr/bin/env bash
 set -e
 export GEM_HOME=.
+# Use the Bundler of the Ruby that builds. Bundler otherwise switches to the version Gemfile.lock
+# names, and 2.6.9 fails on Ruby 4.1, which no longer has Pathname::SEPARATOR_PAT.
+export BUNDLE_VERSION=system
 bundle install --binstubs=../bin --no-cache --standalone=frontend
 
 # Clean up Ruby gems bloat

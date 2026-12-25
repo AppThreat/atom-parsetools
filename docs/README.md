@@ -31,7 +31,7 @@ Or as a dependency of your own tool:
 npm install @appthreat/atom-parsetools
 ```
 
-PHP and Ruby parsing need their language runtimes available (`php` on the PATH, and Ruby 3.4.x or 4.0.x on the PATH or under `ATOM_RUBY_HOME`), but nothing else: the parser and the gem bundle ship inside the package under `plugins/`.
+PHP and Ruby parsing need their language runtimes available (`php` on the PATH, and Ruby 3.4.x, 4.0.x or 4.1.x on the PATH or under `ATOM_RUBY_HOME`), but nothing else: the parser and the gem bundle ship inside the package under `plugins/`.
 
 ## Quick tour
 

@@ -31,8 +31,8 @@ Get-ChildItem -Path "$rubyBundle\*\gems" -Recurse -Include "*.md","*.txt","*.yml
 Get-ChildItem -Path "$rubyBundle\*\bundler" -Recurse -Include "*.md","*.txt","*.yml","*.yaml","Rakefile" -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
 
 # Nothing native may ship: racc comes in as a dependency of parser and builds a C extension, but it
-# is a default gem in every supported Ruby, so the runtime's copy serves instead. Keeping the bundle
-# pure Ruby is what lets one build run under both 3.4.x and 4.0.x.
+# is a bundled gem in every supported Ruby, so the runtime's copy serves instead. Keeping the bundle
+# pure Ruby is what lets one build run under 3.4.x, 4.0.x and 4.1.x.
 Remove-Item -Recurse -Force "$rubyBundle\*\gems\racc-*" -ErrorAction SilentlyContinue
 Remove-Item -Force "$rubyBundle\*\specifications\racc-*.gemspec" -ErrorAction SilentlyContinue
 Remove-Item -Recurse -Force "$rubyBundle\*\extensions" -ErrorAction SilentlyContinue

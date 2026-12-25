@@ -24,7 +24,7 @@ bash build.sh
 
 Two plugins land under `plugins/`, which is gitignored: the Composer-installed nikic/php-parser (with the `php-parse` binstub under `plugins/bin`) and the standalone ruby_ast_gen bundle under `plugins/rubyastgen/bundle/ruby/<abi>`. Read the log while it runs; the interesting lines are the refusals.
 
-The Ruby phase enforces two rules that look pedantic and are not. First, nothing native may remain: the build dies if any `.so`, `.bundle`, or `.dll` survives cleanup, because a C extension is built per ABI and platform, and shipping one would silently pin the package to the Ruby that built it. `racc` arrives as a dependency and is removed for exactly this reason; every supported Ruby carries it as a default gem. Second, the gem specifications are kept even while other metadata is stripped, because the bundle is activated through `GEM_PATH` and RubyGems needs the specs (prism's translation layer asks for `gem "parser"` explicitly).
+The Ruby phase enforces two rules that look pedantic and are not. First, nothing native may remain: the build dies if any `.so`, `.bundle`, or `.dll` survives cleanup, because a C extension is built per ABI and platform, and shipping one would silently pin the package to the Ruby that built it. `racc` arrives as a dependency and is removed for exactly this reason; every supported Ruby comes with it as a bundled gem. Second, the gem specifications are kept even while other metadata is stripped, because the bundle is activated through `GEM_PATH` and RubyGems needs the specs (prism's translation layer asks for `gem "parser"` explicitly).
 
 The build then smoke-tests what it produced, on the principle that cleanup deleted files inside the bundles, so a finished build is not evidence of a working one: a trivial PHP file must parse through `plugins/bin/php-parse`, and a trivial Ruby directory, including a `Gemfile` to exercise basename discovery, must parse through `rbastgen.js` with `files_failed: 0` in its manifest.
 
@@ -48,11 +48,11 @@ One build must serve every supported Ruby, and only running the same artifact un
 bash build.sh --ruby-only        # build with Ruby 3.4 (oldest supported)
 npm run test:ruby                # under 3.4
 
-# then switch the interpreter (rbenv, mise, or a second install) to 4.0
-npm run test:ruby                # same bundle, Ruby 4.0
+# then switch the interpreter (rbenv, mise, or a second install) to 4.0, then 4.1
+npm run test:ruby                # same bundle, Ruby 4.0 and 4.1
 ```
 
-CI runs exactly this as a matrix: build once with 3.4, test under 3.4 and 4.0. If you change anything about the bundle, this matrix is the acceptance test.
+CI runs this as a matrix for 3.4 and 4.0: build once with 3.4, test under each. If you change anything about the bundle, this matrix is the acceptance test.
 
 ## The full local gauntlet
 
