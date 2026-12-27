@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_6d9b79d23cc192::t_5f8bd066dffd74 7-11
+package-lock.json
+  s_6d9b79d23cc192::t_d0b7b5175980e5 3,9
+package.json
+  s_6d9b79d23cc192::t_8b440214bafc7f 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c295b80a37a3ddce85faadc105b1bb0b6d85717f",
+  "prompts": {},
+  "sessions": {
+    "s_6d9b79d23cc192": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e8d1701a-3470-493a-83d2-bf94a6da4961",
+        "model": "unknown"
+      },
+      "human_author": "Team AppThreat <cloud@appthreat.com>"
+    }
+  }
+}
