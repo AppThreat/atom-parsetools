@@ -4,6 +4,14 @@ Every release lists what changed and, under "Breaking changes", what a consumer 
 (chen, atom, cdxgen, or a script of your own) has to change. Releases before 2.0.0 are described on
 the GitHub releases page.
 
+## 2.0.12
+
+`phpastgen` got no syntax tree for a PHP file with a string literal whose bytes are not valid UTF-8,
+such as `"\x80"`, when it parsed the file by itself: the only file of the input, the last one left
+over in a chunk, any file under `--files-per-process 1`, and every file passed on the command line
+without `-i`. `wp-includes/formatting.php` of WordPress is one of them. The bytes become U+FFFD, as they
+already did for files parsed together in one PHP process.
+
 ## 2.0.11
 
 `rbastgen` runs on Ruby 4.1 as well as 3.4 and 4.0. The vendored generator moves to ruby_ast_gen

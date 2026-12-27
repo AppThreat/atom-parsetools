@@ -13,9 +13,10 @@ import {
   writeFileSync,
   rmSync,
   unlinkSync,
-  realpathSync
+  realpathSync,
+  writeSync
 } from "node:fs";
-import { basename, dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -1628,6 +1629,19 @@ export async function parseOneFile(file, opts = {}) {
         maxBuffer: MAX_PARSER_OUTPUT_BYTES
       }
     );
+    if (!out.error && extractJsonPayload(out.stdout) === "") {
+      const dump = stageDump(tempDir, staged.tempFile, opts.targetVersion);
+      if (dump) {
+        await spawnCapture(phpCommand(phpExcludeRoot(opts.input)), dump.args, {
+          timeout: spawnTimeout(),
+          maxBuffer: MAX_PARSER_OUTPUT_BYTES
+        });
+        const stdout = dump.read();
+        if (stdout) {
+          return finishParse(file, staged, { ...out, stdout }, opts);
+        }
+      }
+    }
     return finishParse(file, staged, out, opts);
   } finally {
     try {
@@ -2168,8 +2182,91 @@ export async function runBatch(opts) {
 }
 
 /**
- * Legacy single-file passthrough. Implemented by task 2.2; a working forward is provided here so
- * dispatch keeps the pre-upgrade behavior.
+ * Write all of `data` to standard output before returning. `process.stdout.write` on a pipe is
+ * asynchronous, and the process exits as soon as the passthrough is done.
+ *
+ * @param {string | Buffer} data
+ */
+function writeStdout(data) {
+  const bytes = Buffer.from(data);
+  let at = 0;
+  while (at < bytes.length) {
+    try {
+      at += writeSync(1, bytes, at);
+    } catch (err) {
+      if (err.code !== "EAGAIN") {
+        throw err;
+      }
+      // the reader of a non-blocking pipe has not caught up yet
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+    }
+  }
+}
+
+/**
+ * Prepare a {@link PHP_BATCH_DRIVER} run for one file, for when php-parse printed no AST. The
+ * driver substitutes the bytes of a string literal that are not valid UTF-8, for which php-parse
+ * prints nothing at all.
+ *
+ * @param {string} dir existing directory owned by the caller
+ * @param {string} file absolute path of the PHP file
+ * @param {string} [version] the target grammar, the newest one when absent
+ * @returns {{ args: string[], read: () => string } | undefined} the arguments for the PHP
+ *   interpreter and a reader of the JSON the run wrote (empty when the file has no AST), or
+ *   undefined when the driver cannot be used
+ */
+function stageDump(dir, file, version = "") {
+  const autoload = batchDriverAutoload();
+  if (!autoload) {
+    return undefined;
+  }
+  try {
+    const own = mkdtempSync(join(dir, "dump-"));
+    const output = join(own, "ast.json");
+    const manifest = join(own, "manifest.json");
+    writeFileSync(manifest, JSON.stringify([[file, output]]), "utf-8");
+    return {
+      args: [PHP_BATCH_DRIVER, autoload, manifest, version],
+      read: () => (existsSync(output) ? readFileSync(output, "utf-8") : "")
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The AST of `file` from a {@link stageDump} run, for the synchronous passthrough.
+ *
+ * @param {string} command absolute path of the PHP interpreter
+ * @param {string} file absolute path of the PHP file
+ * @param {string} [version] the target grammar, the newest one when absent
+ * @returns {string} the JSON text, empty when the file has no AST
+ */
+function dumpWithSubstitution(command, file, version) {
+  let dir;
+  try {
+    dir = mkdtempSync(join(tmpdir(), "phpastgen-dump-"));
+    const dump = stageDump(dir, file, version);
+    if (!dump) {
+      return "";
+    }
+    spawnSync(command, dump.args, {
+      stdio: "ignore",
+      timeout: spawnTimeout()
+    });
+    return dump.read();
+  } catch {
+    return "";
+  } finally {
+    if (dir) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+}
+
+/**
+ * Legacy single-file passthrough: forwards the arguments to php-parse and streams what it prints.
+ * A `--json-dump` of one file that prints no JSON is answered by {@link dumpWithSubstitution}.
  *
  * @param {string[]} argv the original arguments to forward to php-parse
  */
@@ -2184,14 +2281,28 @@ export function runLegacyPassthrough(argv) {
     console.error(PHP_NOT_FOUND);
     return 1;
   }
-  spawnSync(command, forwarded, {
-    encoding: "utf-8",
+  const files = argv.filter((arg) => !arg.startsWith("-"));
+  const dumpsOneFile = argv.includes("--json-dump") && files.length === 1;
+  const result = spawnSync(command, forwarded, {
     cwd,
-    stdio: "inherit",
-    stderr: "inherit",
+    stdio: ["inherit", dumpsOneFile ? "pipe" : "inherit", "inherit"],
+    maxBuffer: MAX_PARSER_OUTPUT_BYTES,
     env: process.env,
     timeout: spawnTimeout()
   });
+  if (dumpsOneFile) {
+    const printed = result.stdout ?? Buffer.alloc(0);
+    const version = argv.find((arg) => arg.startsWith("--version="));
+    writeStdout(
+      printed.toString("utf-8").trim() === ""
+        ? dumpWithSubstitution(
+            command,
+            resolve(cwd, files[0]),
+            version?.slice("--version=".length)
+          )
+        : printed
+    );
+  }
   return 0;
 }
 

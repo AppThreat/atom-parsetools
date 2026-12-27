@@ -5,7 +5,8 @@ import {
   mkdtempSync,
   openSync,
   readFileSync,
-  rmSync
+  rmSync,
+  writeFileSync
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -148,6 +149,46 @@ if (!existsSync(phpParseBin)) {
   console.log("ok legacy mode does not trigger batch output");
 }
 
+// A string literal that is not valid UTF-8 keeps the file's AST.
+{
+  const tmp = mkdtempSync(join(tmpdir(), "phpastgen-legacy-bytes-"));
+  try {
+    const dump = (name, code) => {
+      const file = join(tmp, name);
+      writeFileSync(file, code, "utf-8");
+      return runWrapper([
+        "--with-recovery",
+        "--resolve-names",
+        "-P",
+        "--json-dump",
+        file
+      ]);
+    };
+    const run = dump(
+      "bytes.php",
+      '<?php\n$marker = "\\x80\\xff";\nfunction after() {}\n'
+    );
+    assert.equal(run.status, 0);
+    const ast = JSON.parse(run.stdout.slice(run.stdout.indexOf("[")));
+    assert.deepEqual(
+      ast.map((statement) => statement.nodeType),
+      ["Stmt_Expression", "Stmt_Function"]
+    );
+    assert.equal(ast[0].expr.expr.value, "\ufffd\ufffd");
+    const large = dump(
+      "large.php",
+      `<?php\n$marker = "\\x80";\n${"echo 'a line of output';\n".repeat(5000)}`
+    );
+    assert.equal(
+      JSON.parse(large.stdout.slice(large.stdout.indexOf("["))).length,
+      5001
+    );
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+  console.log("ok legacy passthrough keeps files with bytes that are not UTF-8");
+}
+
 console.log("phpastgen-legacy-regression: all checks passed");
 
 // 4. Regression for the splice bug: runLegacyPassthrough must PREPEND the resolved php-parse bin
@@ -168,7 +209,7 @@ console.log("phpastgen-legacy-regression: all checks passed");
   const sentinelBin = "/sentinel/path/php-parse";
   try {
     // The stub records its args (from $1 onward) newline-delimited into the capture file.
-    const { writeFileSync, chmodSync } = await import("node:fs");
+    const { chmodSync } = await import("node:fs");
     writeFileSync(
       stubPath,
       '#!/bin/sh\n: > "$PHPASTGEN_ARGV_CAPTURE"\nfor a in "$@"; do printf \'%s\\n\' "$a" >> "$PHPASTGEN_ARGV_CAPTURE"; done\n',

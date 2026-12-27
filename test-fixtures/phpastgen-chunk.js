@@ -1,7 +1,8 @@
 // Batch runs parse many files per PHP interpreter (phpbatch.php) instead of one php-parse per
 // file. This suite checks that the switch is invisible in the output:
 //   1. chunked and per-file runs write byte-identical ASTs for every file both can parse;
-//   2. a string literal holding bytes that are not UTF-8 no longer costs the chunked run the file;
+//   2. a string literal holding bytes that are not UTF-8 costs no run the file, whether it is
+//      parsed in a chunk, by itself, or as the only file of the input;
 //   3. files the driver never reports (it died) are parsed one by one, so nothing is lost;
 //   4. --include-vendor parses vendor/ and node_modules/, never .git/, and keeps the other
 //      default exclusions;
@@ -147,8 +148,10 @@ try {
   }
 
   // 2. php-parse cannot encode the raw bytes; the driver substitutes them.
-  assert.ok(!perFile.has("binary.php.json"));
+  assert.ok(perFile.has("binary.php.json"));
   assert.ok(chunked.has("binary.php.json"));
+  const alone = await run("alone", { input: join(input, "binary.php") });
+  assert.ok(alone.has("binary.php.json"));
 
   // 3. A driver that dies before reporting anything: every file is still parsed, by itself.
   if (process.platform !== "win32") {
@@ -166,6 +169,8 @@ try {
         includeVendor: true,
         filesPerProcess: 3
       });
+      // php-parse alone has no AST for the raw bytes
+      perFile.delete("binary.php.json");
       assert.deepEqual(
         [...recovered.keys()].sort(),
         [...perFile.keys()].sort()
