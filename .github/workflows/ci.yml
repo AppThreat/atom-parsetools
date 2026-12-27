@@ -96,9 +96,18 @@ jobs:
       if: startsWith(github.ref, 'refs/tags/')
 
   # The four tools built as one Bun executable, compared with Node from a moved directory.
+  # GitHub-hosted Apple silicon runners are scarce and queue for a long time, so macOS runs on
+  # appthreat-mac, the AppThreat self-hosted runner registered for this repository. A pull request
+  # from a fork stays on a GitHub-hosted runner, because its code must not run on a machine that is
+  # kept between jobs. That one is macos-26: the self-hosted runner has the macos-latest label too.
   executable:
     name: executable (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    runs-on: >-
+      ${{ matrix.os != 'macos-latest' && matrix.os
+      || (github.event_name != 'pull_request'
+      || github.event.pull_request.head.repo.full_name == github.repository)
+      && fromJSON('["self-hosted", "appthreat-mac"]')
+      || 'macos-26' }}
     strategy:
       fail-fast: false
       matrix:
@@ -112,7 +121,9 @@ jobs:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       with:
         persist-credentials: false
+    # the self-hosted Mac has its own Ruby 4.0
     - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b  # v1.321.0
+      if: runner.environment == 'github-hosted'
       with:
         ruby-version: '4.0'
         bundler-cache: false
@@ -137,7 +148,9 @@ jobs:
         brew install php@8.4 composer
         echo "$(brew --prefix php@8.4)/bin" >> "$GITHUB_PATH"
       env:
+        # other repositories' jobs use the same Homebrew, so leave its installed versions alone
         HOMEBREW_NO_AUTO_UPDATE: 1
+        HOMEBREW_NO_INSTALL_UPGRADE: 1
         HOMEBREW_NO_INSTALL_CLEANUP: 1
     - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6  # v6.0.1
       with:
@@ -167,17 +180,18 @@ jobs:
   parsa:
     # The check names stay parsa (ubuntu-latest) and parsa (macos-latest); only the macOS leg's
     # runner changes, because GitHub-hosted Apple silicon runners are scarce and queue for a long
-    # time. appthreat-mac is the AppThreat self-hosted macOS runner registered for this repository.
+    # time. As in the executable job, a pull request from a fork stays on a GitHub-hosted runner.
     name: parsa (${{ matrix.os }})
-    runs-on: ${{ matrix.runner }}
+    runs-on: >-
+      ${{ matrix.os != 'macos-latest' && matrix.os
+      || (github.event_name != 'pull_request'
+      || github.event.pull_request.head.repo.full_name == github.repository)
+      && fromJSON('["self-hosted", "appthreat-mac"]')
+      || 'macos-26' }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-        - os: ubuntu-latest
-          runner: ubuntu-latest
-        - os: macos-latest
-          runner: [self-hosted, appthreat-mac]
+        os: [ubuntu-latest, macos-latest]
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       with:
