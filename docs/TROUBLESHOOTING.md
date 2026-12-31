@@ -46,9 +46,9 @@ That gap is what `ci/verify-packed-tarball.sh` exists for; run it. The usual roo
 
 `Error loading shared library libstdc++.so.6` on Alpine means that the `libstdc++` package is missing; `apk add libstdc++` installs it. `failed to exec .../app/main: No such file or directory` means that a glibc file was started on a musl system or the other way round; the musl files have `-musl` in their name.
 
-`failed to prepare application` means that the temporary directory cannot be written to, and `failed to exec .../app/main: Permission denied` that it is mounted `noexec`. Point `CAXA_TEMP_DIR` at another directory. On macOS, a file downloaded with a browser is blocked until `xattr -d com.apple.quarantine <file>` has been run.
+`failed to prepare application` means that the program could not be unpacked, usually because the temporary directory cannot be written to. If the message goes on with `cannot use .../caxa-<uid>`, someone else owns that directory or can write to it; delete it if you can. The message `failed to exec .../app/main: Permission denied` means that the directory is mounted `noexec`. In each case you can point `CAXA_TEMP_DIR` at another directory that only you can write to. On macOS, a file downloaded with a browser is blocked until `xattr -d com.apple.quarantine <file>` has been run.
 
-If `rbastgen` on Alpine writes no syntax tree and reports `Could not find 'racc'`, install the `ruby-racc` package. `parsetools` prints its usage when it is started through a symlink named after a tool; pass the name as the first argument, or use a copy or a hard link. [Packaging](PACKAGING.md#the-standalone-files) describes the files.
+If `rbastgen` on Alpine writes no syntax tree and reports `Could not find 'racc'`, install the `ruby-racc` package. `parsetools` prints its usage when neither its first argument nor the name it was started by is a tool. A symlink, a hard link or a copy has to be called exactly `astgen`, `phpastgen`, `rbastgen` or `scalasem`, with `.exe` on Windows. [Packaging](PACKAGING.md#the-standalone-files) describes the files.
 
 ## astgen type workers fell back to inline processing
 

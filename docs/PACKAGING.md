@@ -91,9 +91,16 @@ Each release has every command as a single file that needs no Node.js or Bun: `a
 
 There is no file for Intel macOS. The x64 files need a processor with SSE4.2.
 
-`parsetools` takes the name of the tool as its first argument (`parsetools astgen -i .`). A copy or
-a hard link of it that is named after a tool runs that tool without it. A symlink does not, because
-the file sees its own path with symlinks resolved.
+`parsetools` takes the name of the tool as its first argument (`parsetools astgen -i .`). A symlink,
+a hard link or a copy that is named after a tool runs that tool without it, so one file can provide
+all four commands:
+
+```shell
+for tool in astgen phpastgen rbastgen scalasem; do
+  ln -s parsetools-linux-amd64 "$tool"
+done
+./astgen -i . -o ast_out
+```
 
 The languages keep their needs. `phpastgen` starts `php`, `rbastgen` starts Ruby 3.4.x, 4.0.x or
 4.1.x, and `scalasem` starts a JDK and the build tool of the project. `astgen` needs nothing else.
@@ -109,13 +116,23 @@ licences of this package, its npm packages, Bun and caxa. `astgen` and `parsetoo
 [Bun executable](#the-bun-executable), the `@appthreat/parsa-<os>-<cpu>` packages are not looked up,
 and `ASTGEN_LARGE_FILE_HEAP_MB` has no effect.
 
-The first start unpacks this copy into `caxa/apps/<identifier>/` in the temporary directory of the
-system, and later starts use it from there. The identifier is derived from the content, so each
-version and each tool has its own directory. Old ones are not removed; delete the `caxa` directory
-to free the space, while no tool is running. Set `CAXA_TEMP_DIR` to unpack somewhere else, for
-example where `/tmp` is read-only or mounted `noexec`. The directory holds the program that runs, so
-whoever can write to it can change what runs. On a machine shared with users you do not trust, name
-a directory that only you can write to.
+The first start unpacks this copy into `apps/<identifier>/` below a directory called `caxa` in the
+temporary directory of the system, and later starts use it from there. The identifier is derived from
+the content, so each version and each tool has its own directory. Old ones are not removed; delete
+the `caxa` directory, or the `caxa-<uid>` described below, to free the space while no tool is running.
+
+The directory holds the program that runs, so whoever can write to it can change what runs. On Linux
+and macOS, `caxa` is therefore used only when it is a real directory, belongs to you or to root, and
+only its owner can write to it. Otherwise the file uses `caxa-<uid>` beside it, with your user ID,
+under the same rules, and it stops with a message when that does not qualify either. This also means
+that several users of one machine each get their own directory. A `caxa` that belongs to root, as in a
+container image that ran the tool once during its build, serves the tools it already holds to every
+user. If the directory was writable by others, delete it; `chmod` does not remove what they may have
+put there. On Windows the temporary directory belongs to the user, and nothing is checked.
+
+Set `CAXA_TEMP_DIR` to unpack somewhere else, for example where `/tmp` is read-only or mounted
+`noexec`. That directory is used without any of these checks, so name one that only users you trust
+can write to.
 
 A program compiled by Bun honours the `BUN_BE_BUN` variable: with `BUN_BE_BUN=1` it behaves as the
 `bun` command and runs whatever script its arguments name. Unset the variable where someone else
