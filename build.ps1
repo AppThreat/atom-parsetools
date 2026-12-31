@@ -27,8 +27,8 @@ $rubyBundle = "plugins\rubyastgen\bundle\ruby"
 Get-ChildItem -Path "$rubyBundle" -Recurse -Include "test","tests","spec","doc","docs" -Directory | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 # Keep specifications\*.gemspec: rbastgen exposes the bundle through GEM_PATH and RubyGems needs the
 # specs to activate the gems. Gemspecs inside gems\<gem>\ are build files and still go.
-Get-ChildItem -Path "$rubyBundle\*\gems" -Recurse -Include "*.md","*.txt","*.yml","*.yaml","*.gemspec","Rakefile","Gemfile*" -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
-Get-ChildItem -Path "$rubyBundle\*\bundler" -Recurse -Include "*.md","*.txt","*.yml","*.yaml","Rakefile" -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+Get-ChildItem -Path "$rubyBundle\*\gems" -Recurse -Include "*.md","*.txt","*.yml","*.yaml","*.gemspec","Rakefile","Gemfile*" -Exclude "LICENSE*","LICENCE*" -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+Get-ChildItem -Path "$rubyBundle\*\bundler" -Recurse -Include "*.md","*.txt","*.yml","*.yaml","Rakefile" -Exclude "LICENSE*","LICENCE*" -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
 
 # Nothing native may ship: racc comes in as a dependency of parser and builds a C extension, but it
 # is a bundled gem in every supported Ruby, so the runtime's copy serves instead. Keeping the bundle
