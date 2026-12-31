@@ -1,0 +1,21 @@
+docs/ENV.md
+  s_3c0da6deeee34e::t_e2e5e6e41fd6cd 74
+docs/PACKAGING.md
+  s_3c0da6deeee34e::t_e2e5e6e41fd6cd 137-139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8a4057b86ba4b8aeb24b44ddd5e7e649f9354f4d",
+  "prompts": {},
+  "sessions": {
+    "s_3c0da6deeee34e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cb1cdef2-917a-40e2-9038-9305392fa1f6",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Team AppThreat <cloud@appthreat.com>"
+    }
+  }
+}
