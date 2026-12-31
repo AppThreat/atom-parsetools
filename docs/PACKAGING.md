@@ -134,9 +134,9 @@ Set `CAXA_TEMP_DIR` to unpack somewhere else, for example where `/tmp` is read-o
 `noexec`. That directory is used without any of these checks, so name one that only users you trust
 can write to.
 
-A program compiled by Bun honours the `BUN_BE_BUN` variable: with `BUN_BE_BUN=1` it behaves as the
-`bun` command and runs whatever script its arguments name. Unset the variable where someone else
-controls the environment. The files do not read `bunfig.toml`, `.env`, `tsconfig.json` or
+The files do not contain the `bun` command. With `BUN_BE_BUN=1` in the environment a file does not run
+the script its arguments name but stops with an error, and `--version` prints the version of Bun.
+Unset the variable to use the tool. The files do not read `bunfig.toml`, `.env`, `tsconfig.json` or
 `package.json` of the working directory as configuration of the program.
 
 ### Download and verify
