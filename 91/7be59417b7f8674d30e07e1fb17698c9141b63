@@ -1,0 +1,78 @@
+docs/ENV.md
+  s_3c0da6deeee34e::t_af1ceae7b24b6a 11,66-74
+test-fixtures/executable-comparisons.js
+  s_3c0da6deeee34e::t_627c2300d6d373 1-569
+docs/PACKAGING.md
+  s_3c0da6deeee34e::t_4aa6bf2da88c47 85-90
+  s_3c0da6deeee34e::t_af1ceae7b24b6a 50-52,64-65,79-84,91-192
+  s_3c0da6deeee34e::t_29a443a3b4bed5 193
+README.md
+  s_3c0da6deeee34e::t_af1ceae7b24b6a 39-62,94-95
+  s_3c0da6deeee34e::t_c54bb2be9ffdc6 17-18
+docs/TESTING.md
+  s_3c0da6deeee34e::t_af1ceae7b24b6a 28-32
+test-fixtures/standalone-regression.js
+  s_3c0da6deeee34e::t_5a63c7149b24f6 1-9,11-370,372-379
+  s_3c0da6deeee34e::t_69301a9406a969 10,371
+package.json
+  s_3c0da6deeee34e::t_c6cfc9793044a3 11,13
+  s_3c0da6deeee34e::t_3150b6ab788313 3,87-90
+ci/setup-bun.mjs
+  s_3c0da6deeee34e::t_a27e9f422e8c00 1-69
+.github/workflows/standalone-release.yml
+  s_3c0da6deeee34e::t_d0bac18d0bc562 1-434
+ci/host.mjs
+  s_3c0da6deeee34e::t_a27e9f422e8c00 1-18
+ci/build-standalone.mjs
+  s_3c0da6deeee34e::t_69301a9406a969 221
+  s_3c0da6deeee34e::t_a27e9f422e8c00 1-220,222-243
+lib/executable.js
+  s_3c0da6deeee34e::t_c6cfc9793044a3 62-86
+  s_3c0da6deeee34e::t_fec1c4eb072ba2 61
+.github/scripts/describe-app.mjs
+  s_3c0da6deeee34e::t_b9da37c5766c15 1-109
+ci/build-executable.mjs
+  s_3c0da6deeee34e::t_a27e9f422e8c00 22,26-37,58-62,64-65,94,105,113-116
+CHANGELOG.md
+  s_3c0da6deeee34e::t_badffa01c236d7 21-23,26
+  s_3c0da6deeee34e::t_af1ceae7b24b6a 7-20,24-25,27
+ci/bun.json
+  s_3c0da6deeee34e::t_a27e9f422e8c00 1-13
+test-fixtures/executable-regression.js
+  s_3c0da6deeee34e::t_627c2300d6d373 25,29-33,38,43-45,50-53,85,107,112,129-132,140-141,143-152
+docs/TROUBLESHOOTING.md
+  s_3c0da6deeee34e::t_af1ceae7b24b6a 45-46,48,50,52
+  s_3c0da6deeee34e::t_4aa6bf2da88c47 47,49,51
+parsetools.js
+  s_3c0da6deeee34e::t_5a63c7149b24f6 29-30
+  s_3c0da6deeee34e::t_c6cfc9793044a3 3,12-13,41-42,64-71
+.github/scripts/standalone.sh
+  s_3c0da6deeee34e::t_b9da37c5766c15 1-52,57-82
+  s_3c0da6deeee34e::t_d0bac18d0bc562 53-56
+test-fixtures/executable-unit.js
+  s_3c0da6deeee34e::t_c6cfc9793044a3 25-26,117-161
+  s_3c0da6deeee34e::t_198813235f13b5 162
+ci/executable-parts.mjs
+  s_3c0da6deeee34e::t_57be45847e8652 30,34,138-139
+  s_3c0da6deeee34e::t_a27e9f422e8c00 1-29,31-33,35-137,140-196
+ci/licenses/bun-v1.5.0.txt
+  s_3c0da6deeee34e::t_a27e9f422e8c00 1-129
+package-lock.json
+  s_3c0da6deeee34e::t_4af11ab6b8095f 3,9,24-26,83-111,198-210,223-243,253-259,269-457,467-517,550-586,602-629,639-704,720-838,865-904,910-924
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "917be59417b7f8674d30e07e1fb17698c9141b63",
+  "prompts": {},
+  "sessions": {
+    "s_3c0da6deeee34e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cb1cdef2-917a-40e2-9038-9305392fa1f6",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Team AppThreat <cloud@appthreat.com>"
+    }
+  }
+}
