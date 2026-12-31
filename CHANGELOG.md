@@ -4,6 +4,27 @@ Every release lists what changed and, under "Breaking changes", what a consumer 
 (chen, atom, cdxgen, or a script of your own) has to change. Releases before 2.0.0 are described on
 the GitHub releases page.
 
+## 2.1.0
+
+Every command is now also released as a single file that needs no Node.js or Bun: `astgen`,
+`phpastgen`, `rbastgen`, `scalasem`, and `parsetools`, which holds all four. There are files for
+Linux on x64 and arm64, with glibc or musl, for macOS on Apple silicon and for Windows on x64 and
+arm64. They are compiled ahead of time with Bun 1.5.0 and packed with caxa, and `astgen` and
+`parsetools` hold `parsa` for native type maps. `php`, `ruby` and a JDK are still needed for their
+languages. Each file has a `.sha256` file, a CycloneDX SBOM and build provenance, and is also on
+ghcr.io, in one package per tool.
+
+A file unpacks itself into the temporary directory on its first start, or into `CAXA_TEMP_DIR`.
+[Packaging](docs/PACKAGING.md#the-standalone-files) describes the platforms, how to verify a file,
+and when a directory made with `npm run build:executable` is the better choice.
+
+The npm package now carries the licence files of the `parser` and `ruby_ast_gen` gems, which its build
+used to delete.
+
+### Breaking changes
+
+None. The commands of the npm package and their output are unchanged.
+
 ## 2.0.12
 
 `phpastgen` got no syntax tree for a PHP file with a string literal whose bytes are not valid UTF-8,

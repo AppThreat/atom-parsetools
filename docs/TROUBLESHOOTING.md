@@ -42,6 +42,14 @@ Compare provenance before debugging parsers. `rbastgen --parser-info` shows whic
 
 That gap is what `ci/verify-packed-tarball.sh` exists for; run it. The usual root cause is a missing or pruned `plugins/` directory in the tarball (the Ruby bundle must be present and free of compiled extensions). If the message says `ruby_ast_gen was not found under ...`, reinstall the package or set `RUBY_ASTGEN_BIN` to a checkout's `exe/ruby_ast_gen`.
 
+## A standalone file does not start
+
+`Error loading shared library libstdc++.so.6` on Alpine means that the `libstdc++` package is missing; `apk add libstdc++` installs it. `failed to exec .../app/main: No such file or directory` means that a glibc file was started on a musl system or the other way round; the musl files have `-musl` in their name.
+
+`failed to prepare application` means that the temporary directory cannot be written to, and `failed to exec .../app/main: Permission denied` that it is mounted `noexec`. Point `CAXA_TEMP_DIR` at another directory. On macOS, a file downloaded with a browser is blocked until `xattr -d com.apple.quarantine <file>` has been run.
+
+If `rbastgen` on Alpine writes no syntax tree and reports `Could not find 'racc'`, install the `ruby-racc` package. `parsetools` prints its usage when it is started through a symlink named after a tool; pass the name as the first argument, or use a copy or a hard link. [Packaging](PACKAGING.md#the-standalone-files) describes the files.
+
 ## astgen type workers fell back to inline processing
 
 The message `Falling back to single-threaded type generation after worker failure` means a worker thread died (usually memory) and the run completed correctly but slower. Lower `ASTGEN_CONCURRENCY` to flatten the heap, or reduce parallelism and retry. The fallback is safe: writes are idempotent and the inline path produces the same output modulo the union-order caveat.

@@ -22,7 +22,8 @@ import {
   IS_EXECUTABLE,
   isEmbeddedUrl,
   isEntryModule,
-  onDiskDir
+  onDiskDir,
+  standaloneFile
 } from "../lib/executable.js";
 import { rubyPathArguments } from "../lib/rubyArguments.js";
 import { findNativeBinary } from "../lib/typemap/native.mjs";
@@ -112,6 +113,52 @@ try {
   assert.equal(selectTool(["/x/parsetools"], []), undefined);
   assert.equal(selectTool(["/x/parsetools"], ["toString"]), undefined);
   assert.equal(selectTool(["/x/constructor"], ["--version"]), undefined);
+
+  // a single file: the stub of caxa names it, and is believed only about its own program
+  const unpacked = join(temp, "caxa", "apps", "id", "0");
+  const other = join(temp, "caxa", "apps", "cdxgen", "0");
+  for (const directory of [unpacked, other]) {
+    mkdirSync(join(directory, "app"), { recursive: true });
+  }
+  const main = join(unpacked, "app", "main");
+  const stub = (file, directory) =>
+    standaloneFile({ CAXA_EXECUTABLE: file, CAXA_APP_DIR: directory }, main);
+  assert.equal(stub("/x/astgen", unpacked), "/x/astgen");
+  if (!windows) {
+    symlinkSync(join(temp, "caxa"), join(temp, "linked"));
+    assert.equal(
+      stub("/x/astgen", join(temp, "linked", "apps", "id", "0")),
+      "/x/astgen"
+    );
+  }
+  // inherited from another caxa program, or half of it set
+  for (const [file, directory] of [
+    ["/x/astgen", other],
+    ["/x/astgen", join(temp, "missing")],
+    ["/x/astgen", undefined],
+    [undefined, unpacked]
+  ]) {
+    assert.equal(stub(file, directory), undefined);
+  }
+  const started = (argv0, file, directory, args) =>
+    selectTool([argv0, main, stub(file, directory)], args);
+  assert.deepEqual(started(main, "/x/astgen", unpacked, ["-i", "."]), {
+    tool: "astgen",
+    args: ["-i", "."]
+  });
+  assert.deepEqual(
+    started(main, "/x/parsetools-linux-amd64", unpacked, ["scalasem", "."]),
+    { tool: "scalasem", args: ["."] }
+  );
+  assert.deepEqual(started(main, "/x/astgen", other, ["rbastgen"]), {
+    tool: "rbastgen",
+    args: []
+  });
+  assert.equal(started(main, "/x/astgen", other, []), undefined);
+  assert.deepEqual(started("phpastgen", "/x/astgen", unpacked, []), {
+    tool: "phpastgen",
+    args: []
+  });
 
   const entry = join(root, "parsetools.js");
   const parsetools = (args) =>
