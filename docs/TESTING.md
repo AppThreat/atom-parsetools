@@ -25,6 +25,11 @@ bash build.sh --ruby-only && npm run test:ruby   # full local Ruby workflow
 BUN_COMPILER=/path/to/bun npm run test:executable
                         # the Bun executable against Node; needs Bun 1.5.0 or newer,
                         # and outside CI skips what lacks a runtime
+STANDALONE_DIR=dist npm run test:standalone
+                        # the standalone files in dist against Node; without
+                        # STANDALONE_DIR it builds them first, with the Bun release
+                        # ci/bun.json names. STANDALONE_SKIP=php,ruby,scala leaves
+                        # out runtimes; any other missing one fails in CI
 npm run test:scala:jvm # scalasem: the helper on a JVM, opt in: it needs a JDK and a
                         # cached compiler, or SCALASEM_TEST_FETCH=1 to download
                         # the first release through sbt

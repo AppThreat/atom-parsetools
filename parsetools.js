@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Every tool of the package behind one entry, the one a Bun executable is built from. The tool is
-// named by the file name the executable was started under (a symlink or a copy called astgen,
+// named by the file name the executable was started under (a link or a copy called astgen,
 // phpastgen, rbastgen or scalasem), else by the first argument. Only the chosen tool is loaded.
 
 import { basename } from "node:path";
@@ -9,7 +9,8 @@ import process from "node:process";
 import {
   IS_EXECUTABLE,
   isEntryModule,
-  LARGE_FILE_FLAG
+  LARGE_FILE_FLAG,
+  standaloneNames
 } from "./lib/executable.js";
 
 // The specifiers are literals, so that the executable includes every tool.
@@ -25,7 +26,8 @@ export const USAGE = `usage: parsetools <tool> [arguments]
 
 tools: ${Object.keys(TOOLS).join(", ")}
 
-A link or copy of the executable with the name of a tool runs that tool.`;
+Pass the name of the tool as the first argument. A link or a copy of the executable that
+has the name of a tool runs that tool without it.`;
 
 const toolName = (path) => {
   const name = basename(path || "").replace(/\.exe$/i, "");
@@ -36,7 +38,8 @@ const toolName = (path) => {
 /**
  * Which tool a command line asks for.
  *
- * @param {string[]} invokedAs paths the program was started under, the preferred one first
+ * @param {(string|undefined)[]} invokedAs paths the program was started under, the preferred
+ *   one first
  * @param {string[]} args arguments of the program
  * @returns {{ tool: string, args: string[] }|undefined} the tool and the arguments it receives
  */
@@ -58,10 +61,13 @@ async function run() {
     await TOOLS.astgen();
     return;
   }
-  // An executable sees the invoked name in argv0 (a symlink) or in its own path (a copy). Run
-  // as a script, the tool is named by the first argument: the package's bin entries are the
-  // tools' own scripts.
-  const invokedAs = IS_EXECUTABLE ? [process.argv0, process.execPath] : [];
+  // An executable sees the invoked name in argv0 (a symlink) or in its own path (a copy). In a
+  // single file packed by caxa both name the unpacked program, and caxa gives the two. Run as a
+  // script, the tool is named by the first argument: the package's bin entries are the tools'
+  // own scripts.
+  const invokedAs = IS_EXECUTABLE
+    ? [process.argv0, process.execPath, ...standaloneNames()]
+    : [];
   const selected = selectTool(invokedAs, args);
   if (!selected) {
     console.error(USAGE);

@@ -14,8 +14,8 @@ information. It installs four commands:
 Version 2 adds native type maps. `parsa` ("parse for atom") is a Go binary built on TypeScript 7's
 checker, and astgen uses it to write the `.typemap` of each JavaScript and TypeScript file. It is
 several times faster than TypeScript 6 on large projects, and it types each nested project with that
-project's own configuration. Babel still parses every file, so the AST JSON is unchanged, and Node
-stays a requirement.
+project's own configuration. Babel still parses every file, so the AST JSON is unchanged, and the
+npm package still needs Node.
 
 ## Installing
 
@@ -35,6 +35,30 @@ with `.sha256` files and build provenance, and published to `ghcr.io/appthreat/p
 and each platform package carries `sbom-parsa-postbuild.cdx.json`, a CycloneDX SBOM of the Go
 modules the binaries were built from and the pinned TypeScript commit with its patches.
 [docs/PACKAGING.md](docs/PACKAGING.md) describes the packages and how they are published.
+
+### Without Node.js
+
+From 2.1.0 on, each [release](https://github.com/AppThreat/atom-parsetools/releases) also has every
+command as a single file that needs no Node.js or Bun: `astgen`, `phpastgen`, `rbastgen`,
+`scalasem`, and `parsetools`, which holds all four. They are built for Linux (glibc and musl) and
+Windows on x64 and arm64, and for macOS on Apple silicon.
+
+```shell
+version=v2.1.0
+file=astgen-linux-amd64
+curl -fLO "https://github.com/AppThreat/atom-parsetools/releases/download/$version/$file"
+curl -fLO "https://github.com/AppThreat/atom-parsetools/releases/download/$version/$file.sha256"
+sha256sum -c "$file.sha256"
+chmod +x "$file"
+"./$file" -i . -o ast_out
+```
+
+`php`, `ruby` and a JDK are still needed for the languages that use them, and the musl files need
+Alpine's `libstdc++` package. The first start unpacks the program into the temporary directory.
+[Packaging](docs/PACKAGING.md#the-standalone-files) lists the platforms and explains how to verify a
+file and where it unpacks.
+
+### Checking the versions
 
 `atom --version` (atom 4.0 and later) prints the atom-parsetools and `parsa` versions that a run
 will use.
@@ -67,8 +91,8 @@ on [Bun](https://bun.sh). CI runs the commands and the regression suites under b
 `bun astgen.js -i .` works as well as `node astgen.js -i .`. `rbastgen` also needs Ruby, and
 `phpastgen` needs PHP.
 
-The four tools can also be built as one executable that needs neither Node nor Bun installed, with
-Bun 1.5.0 or newer:
+The four tools can also be built as a directory with one executable, which unpacks nothing when it
+starts and can be code signed, with Bun 1.5.0 or newer:
 
 ```shell
 bash build.sh

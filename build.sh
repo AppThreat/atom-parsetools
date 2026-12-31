@@ -126,8 +126,9 @@ if [ "$BUILD_RUBY" -eq 1 ]; then
     # Keep specifications/*.gemspec: rbastgen exposes this bundle through GEM_PATH, and RubyGems
     # needs the specs to activate the gems (prism's parser translation asks for `gem "parser"`
     # explicitly). Gemspecs inside gems/<gem>/ are build files and still go.
-    find "$RUBY_BUNDLE"/*/gems -type f \( -name "*.md" -o -name "*.txt" -o -name "*.yml" -o -name "*.yaml" -o -name "*.gemspec" -o -name "Rakefile" -o -name "Gemfile*" \) -delete
-    find "$RUBY_BUNDLE"/*/bundler -type f \( -name "*.md" -o -name "*.txt" -o -name "*.yml" -o -name "*.yaml" -o -name "Rakefile" \) -delete
+    # A gem's licence has to travel with it, and parser keeps its own in a .txt file.
+    find "$RUBY_BUNDLE"/*/gems -type f ! -iname "licen[cs]e*" \( -name "*.md" -o -name "*.txt" -o -name "*.yml" -o -name "*.yaml" -o -name "*.gemspec" -o -name "Rakefile" -o -name "Gemfile*" \) -delete
+    find "$RUBY_BUNDLE"/*/bundler -type f ! -iname "licen[cs]e*" \( -name "*.md" -o -name "*.txt" -o -name "*.yml" -o -name "*.yaml" -o -name "Rakefile" \) -delete
     rm -rf "$RUBY_BUNDLE"/*/build_info
     rm -rf "$RUBY_BUNDLE"/*/cache
     rm -rf "$RUBY_BUNDLE"/.bundle 2> /dev/null || true
@@ -147,6 +148,8 @@ if [ "$BUILD_RUBY" -eq 1 ]; then
     [ -d "$RUBY_BUNDLE/$RUBY_ABI" ] || die "$RUBY_BUNDLE/$RUBY_ABI is missing after the bundler build"
     [ -n "$(find "$RUBY_BUNDLE" -name "parser-*.gemspec" -print -quit)" ] ||
       die "the parser gemspec is missing; RubyGems could not activate the vendored gems"
+    [ -n "$(find "$RUBY_BUNDLE"/*/gems/parser-* -iname "licen[cs]e*" -print -quit)" ] ||
+      die "the licence of the parser gem is missing"
     [ -n "$(find "$RUBY_BUNDLE" -path "*bundler/gems/ruby_ast_gen-*/exe/ruby_ast_gen" -print -quit)" ] ||
       die "the vendored ruby_ast_gen executable is missing"
   else
