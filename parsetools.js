@@ -10,7 +10,7 @@ import {
   IS_EXECUTABLE,
   isEntryModule,
   LARGE_FILE_FLAG,
-  standaloneFile
+  standaloneNames
 } from "./lib/executable.js";
 
 // The specifiers are literals, so that the executable includes every tool.
@@ -26,8 +26,8 @@ export const USAGE = `usage: parsetools <tool> [arguments]
 
 tools: ${Object.keys(TOOLS).join(", ")}
 
-Pass the name of the tool as the first argument. A copy or a hard link of the executable that
-has the name of a tool runs that tool without it; a symlink may not.`;
+Pass the name of the tool as the first argument. A link or a copy of the executable that
+has the name of a tool runs that tool without it.`;
 
 const toolName = (path) => {
   const name = basename(path || "").replace(/\.exe$/i, "");
@@ -62,12 +62,11 @@ async function run() {
     return;
   }
   // An executable sees the invoked name in argv0 (a symlink) or in its own path (a copy). In a
-  // single file packed by caxa both name the unpacked program, and the file itself is asked; its
-  // path has symlinks resolved, so there only a copy or a hard link names a tool. Run as a
+  // single file packed by caxa both name the unpacked program, and caxa gives the two. Run as a
   // script, the tool is named by the first argument: the package's bin entries are the tools'
   // own scripts.
   const invokedAs = IS_EXECUTABLE
-    ? [process.argv0, process.execPath, standaloneFile()]
+    ? [process.argv0, process.execPath, ...standaloneNames()]
     : [];
   const selected = selectTool(invokedAs, args);
   if (!selected) {

@@ -23,7 +23,7 @@ import {
   isEmbeddedUrl,
   isEntryModule,
   onDiskDir,
-  standaloneFile
+  standaloneNames
 } from "../lib/executable.js";
 import { rubyPathArguments } from "../lib/rubyArguments.js";
 import { findNativeBinary } from "../lib/typemap/native.mjs";
@@ -121,27 +121,38 @@ try {
     mkdirSync(join(directory, "app"), { recursive: true });
   }
   const main = join(unpacked, "app", "main");
-  const stub = (file, directory) =>
-    standaloneFile({ CAXA_EXECUTABLE: file, CAXA_APP_DIR: directory }, main);
-  assert.equal(stub("/x/astgen", unpacked), "/x/astgen");
+  const stub = (file, directory, name) =>
+    standaloneNames(
+      { CAXA_ARGV0: name, CAXA_EXECUTABLE: file, CAXA_APP_DIR: directory },
+      main
+    );
+  assert.deepEqual(stub("/x/parsetools", unpacked, "astgen"), [
+    "astgen",
+    "/x/parsetools"
+  ]);
   if (!windows) {
     symlinkSync(join(temp, "caxa"), join(temp, "linked"));
-    assert.equal(
+    assert.deepEqual(
       stub("/x/astgen", join(temp, "linked", "apps", "id", "0")),
-      "/x/astgen"
+      [undefined, "/x/astgen"]
     );
   }
-  // inherited from another caxa program, or half of it set
-  for (const [file, directory] of [
-    ["/x/astgen", other],
-    ["/x/astgen", join(temp, "missing")],
-    ["/x/astgen", undefined],
-    [undefined, unpacked]
-  ]) {
-    assert.equal(stub(file, directory), undefined);
+  // inherited from another caxa program, or without a directory
+  for (const directory of [other, join(temp, "missing"), undefined]) {
+    assert.deepEqual(stub("/x/astgen", directory, "astgen"), []);
   }
-  const started = (argv0, file, directory, args) =>
-    selectTool([argv0, main, stub(file, directory)], args);
+  const started = (argv0, file, directory, args, name) =>
+    selectTool([argv0, main, ...stub(file, directory, name)], args);
+  // a symlink, which only the name shows, and a copy started through one of another name
+  for (const [name, file] of [
+    ["./astgen", "/x/parsetools"],
+    ["/x/tools", "/x/astgen"]
+  ]) {
+    assert.deepEqual(started(main, file, unpacked, ["-i", "."], name), {
+      tool: "astgen",
+      args: ["-i", "."]
+    });
+  }
   assert.deepEqual(started(main, "/x/astgen", unpacked, ["-i", "."]), {
     tool: "astgen",
     args: ["-i", "."]

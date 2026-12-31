@@ -212,7 +212,7 @@ function checkPayloads(binary, env) {
   return unpacked;
 }
 
-/** The name of a copy or a hard link of the combined binary chooses the tool. */
+/** The name of a link or a copy of the combined binary chooses the tool. */
 function checkRenamed(binary, unpacked, env) {
   const run = (file, args, extra) =>
     spawnSync(file, args, {
@@ -226,7 +226,9 @@ function checkRenamed(binary, unpacked, env) {
     }).stdout;
   for (const [kind, make] of [
     ["copy", copyFileSync],
-    ["hard-link", linkSync]
+    ["hard-link", linkSync],
+    // Windows needs a privilege for symlinks.
+    ...(windows ? [] : [["symlink", symlinkSync]])
   ]) {
     const directory = join(temp, kind);
     mkdirSync(directory);
@@ -235,11 +237,15 @@ function checkRenamed(binary, unpacked, env) {
       make(binary("parsetools"), file);
       const result = run(file, ["--version"]);
       assert.equal(result.stdout, version(tool), `${kind}: ${result.stderr}`);
+      const found = run(tool, ["--version"], {
+        PATH: `${directory}${delimiter}${env.PATH}`
+      });
+      assert.equal(found.stdout, version(tool), `${kind}: ${found.stderr}`);
     }
     rmSync(directory, { recursive: true });
   }
   if (!windows) {
-    // The stub of caxa resolves symlinks, so the tool is given as an argument.
+    // A symlink without the name of a tool leaves the choice to the first argument.
     const link = join(temp, "tools");
     symlinkSync(binary("parsetools"), link);
     assert.equal(run(link, ["astgen", "--version"]).stdout, version("astgen"));
@@ -248,6 +254,7 @@ function checkRenamed(binary, unpacked, env) {
   // The unpacked program with what another caxa program, called rbastgen, hands to its children.
   const main = join(unpacked.parsetools.app, `main${exe}`);
   const inherited = {
+    CAXA_ARGV0: "rbastgen",
     CAXA_EXECUTABLE: join(temp, `rbastgen${exe}`),
     CAXA_APP_DIR: join(unpacked.astgen.app, "..")
   };
@@ -256,7 +263,7 @@ function checkRenamed(binary, unpacked, env) {
     version("astgen")
   );
   assert.match(run(main, [], inherited).stderr, /usage: parsetools/);
-  console.log("  a copy or a hard link runs the tool it is named after");
+  console.log("  a link or a copy runs the tool it is named after");
 }
 
 /** The packed parsa types a project, and one in the project's node_modules never runs. */
