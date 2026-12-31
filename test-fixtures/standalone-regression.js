@@ -54,7 +54,11 @@ if (skip.length) {
   console.log(`standalone-regression: STANDALONE_SKIP leaves out ${skip}`);
 }
 const { need, skipped } = requirements("standalone-regression", skip);
-const temp = realpathSync(mkdtempSync(join(tmpdir(), "standalone-")));
+// The temporary directory of Windows can have a short name such as RUNNER~1, which only the native
+// function resolves. The manifests that are compared hold paths below it.
+const temp = realpathSync.native(
+  mkdtempSync(join(tmpdir(), "standalone-"))
+);
 
 function build() {
   const out = join(temp, "built");
