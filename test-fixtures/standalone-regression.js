@@ -13,6 +13,8 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   accessSync,
+  chmodSync,
+  chownSync,
   constants,
   copyFileSync,
   existsSync,
@@ -23,7 +25,8 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
-  symlinkSync
+  symlinkSync,
+  writeFileSync
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, isAbsolute, join, relative, resolve } from "node:path";
@@ -266,6 +269,49 @@ function checkRenamed(binary, unpacked, env) {
   console.log("  a link or a copy runs the tool it is named after");
 }
 
+/**
+ * A program that another user put into the shared default directory before the first start does not
+ * run. Only root can give a directory to another user, so the other owner is checked as root only.
+ */
+function checkPlantedDirectory(binary, unpacked, env) {
+  if (windows) {
+    return; // the temporary directory belongs to the user there
+  }
+  const app = relative(env.CAXA_TEMP_DIR, unpacked.astgen.app);
+  const uid = process.geteuid();
+  for (const [label, expose] of [
+    ["writable by others", (shared) => chmodSync(shared, 0o777)],
+    ...(uid === 0
+      ? [["of another owner", (shared) => chownSync(shared, 12345, 12345)]]
+      : [])
+  ]) {
+    const directory = join(temp, "planted");
+    const shared = join(directory, "caxa");
+    const ran = join(directory, "ran");
+    mkdirSync(join(shared, app), { recursive: true });
+    writeFileSync(join(shared, app, "main"), `#!/bin/sh\n: > "${ran}"\n`, {
+      mode: 0o755
+    });
+    const start = () =>
+      spawnSync(binary("astgen"), ["--version"], {
+        encoding: "utf-8",
+        env: { ...env, CAXA_TEMP_DIR: undefined, TMPDIR: directory }
+      });
+    // The planted program is where the binary looks: it runs while the directory is trusted.
+    chmodSync(shared, 0o755);
+    start();
+    assert.ok(existsSync(ran), "the planted program is not in the right place");
+    rmSync(ran);
+    expose(shared);
+    const result = start();
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(!existsSync(ran), `a program in a directory ${label} ran`);
+    assert.ok(existsSync(join(directory, `caxa-${uid}`, app, "main")));
+    rmSync(directory, { recursive: true });
+  }
+  console.log("  a program planted in the default directory does not run");
+}
+
 /** The packed parsa types a project, and one in the project's node_modules never runs. */
 function checkParsa(checks, parsa, label) {
   const { compare, compiled, plantParsa, project, toolEnv } = checks;
@@ -347,6 +393,7 @@ try {
     "the private extraction directory was not used"
   );
   checkRenamed(binary, unpacked, env);
+  checkPlantedDirectory(binary, unpacked, env);
 
   for (const [label, command] of [
     ["single tools", (tool) => [binary(tool)]],
