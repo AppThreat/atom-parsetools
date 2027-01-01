@@ -1,0 +1,25 @@
+ci/verify-packed-tarball.sh
+  s_0cb376f166bfad::t_30e37d5a52e963 94
+docs/RBASTGEN.md
+  s_0cb376f166bfad::t_ed94e7e9cc7d8a 50-51
+test-fixtures/projects/ruby-parsing/app/views/users/show.html.erb
+  s_0cb376f166bfad::t_5c0e98e8550f16 1-5
+test-fixtures/rbastgen-regression.js
+  s_0cb376f166bfad::t_2b83da733e09f8 234,251-255,330-347
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "61866aea7694879bdf2fd7c519445642b7b40ce3",
+  "prompts": {},
+  "sessions": {
+    "s_0cb376f166bfad": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fe27f5f6-4694-4b85-b55d-421de68e0181",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Team AppThreat <cloud@appthreat.com>"
+    }
+  }
+}
