@@ -91,7 +91,7 @@ for expected in lib/typed_api.rb.json app/models/user.rb.json Gemfile.json Rakef
   [ -f "$CONSUMER/ast/$expected" ] ||
     die "the installed package produced no $expected ($(cat "$CONSUMER/run.log"))"
 done
-grep -q '"files_parsed":4' "$CONSUMER/ast/ruby_ast_gen_manifest.jsonl" ||
+grep -q '"files_parsed":5' "$CONSUMER/ast/ruby_ast_gen_manifest.jsonl" ||
   die "unexpected manifest counts: $(cat "$CONSUMER/ast/ruby_ast_gen_manifest.jsonl")"
 
 log "Packed tarball parses Ruby correctly under $(ruby -e 'print RUBY_DESCRIPTION')"

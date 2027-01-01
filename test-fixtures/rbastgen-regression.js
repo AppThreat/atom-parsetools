@@ -231,6 +231,7 @@ try {
       "Gemfile.json",
       "Rakefile.json",
       "app/models/user.rb.json",
+      "app/views/users/show.html.erb.json",
       "lib/typed_api.rb.json",
       "ruby_ast_gen_diagnostics.jsonl",
       "ruby_ast_gen_manifest.jsonl"
@@ -247,7 +248,11 @@ try {
 
   const manifest = readJson(join(outputRoot, "ruby_ast_gen_manifest.jsonl"));
   assert.equal(manifest.generator_version.split(".")[0], "2");
-  assert.equal(manifest.files_parsed, 4, "4 Ruby files parse in the fixture");
+  assert.equal(
+    manifest.files_parsed,
+    5,
+    "4 Ruby files and 1 template parse in the fixture"
+  );
   assert.equal(manifest.files_failed, 1, "unparseable.rb must be reported");
   assert.equal(manifest.files_skipped_nonruby, 1, "README.txt is not Ruby");
   assert.ok(
@@ -321,6 +326,24 @@ try {
   assert.ok(
     nodesOfType(user, "csend").length + nodesOfType(user, "send").length > 5,
     "the model body should lower to send nodes"
+  );
+
+  // A template is the Ruby program it runs, at the positions of the template. Its output is an
+  // assignment: `_` for `<%= %>` and `__` for `<%== %>`, which Rails does not escape.
+  const view = readJson(
+    join(outputRoot, "app/views/users/show.html.erb.json")
+  );
+  assert.equal(view.template, "erb");
+  assert.deepEqual(
+    nodesOfType(view, "lvasgn").map((node) => [
+      node.meta_data.start_line,
+      node.meta_data.start_column,
+      node.meta_data.code
+    ]),
+    [
+      [1, 4, "_ = @user.name"],
+      [4, 6, "__ = post.body"]
+    ]
   );
 } finally {
   rmSync(outputRoot, { recursive: true, force: true });
