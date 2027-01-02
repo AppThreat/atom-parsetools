@@ -1,0 +1,5 @@
+<h1><%= @user.name %></h1>
+<%# a comment is no code %>
+<% @user.posts.each do |post| -%>
+  <li><%== post.body %></li>
+<% end -%>

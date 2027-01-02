@@ -62,8 +62,8 @@ jobs:
         astgen --version
         phpastgen --help
         rbastgen --help
-        # a dry run needs a dist-tag for a prerelease version; which one does not matter here
-        npm publish --dry-run --tag ci-dry-run
+        # npm publish --dry-run fails for a version that is already on npm
+        npm pack --dry-run
     - name: packed tarball runs the ruby workflow
       run: bash ci/verify-packed-tarball.sh
     - name: bun compatibility

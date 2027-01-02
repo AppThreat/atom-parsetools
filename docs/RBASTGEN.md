@@ -32,7 +32,7 @@ The interesting engineering in rbastgen is the packaging. A naive approach, bund
    +-------------------+     picks up runtime's own     +-------------------+
    | vendored bundle   |     prism, racc (they come     |  ruby 3.4, 4.0    |
    | pure Ruby only:   |<---- with Ruby; C ext- ------+ |  or 4.1 (detected |
-   | ruby_ast_gen 2.1.2|     ensions not vendored)    |  via PATH or      |
+   | ruby_ast_gen 2.1.3|     ensions not vendored)    |  via PATH or      |
    | parser, etc.      |                              |  ATOM_RUBY_HOME)  |
    +-------------------+                              +-------------------+
 ```
@@ -46,6 +46,8 @@ Under `bundle exec`, the wrapper removes Bundler's setup (`-r.../bundler/setup` 
 ## Discovery beyond .rb
 
 Ruby projects keep executable and declarative Ruby in files that do not end in `.rb`, so discovery matches by basename as well as extension. `Rakefile`, `Gemfile`, `Capfile`, `Vagrantfile`, `Fastfile` and friends are matched by name, and the extensions `.gemspec`, `.rake`, `.ru`, `.rbi`, `.thor`, `.jbuilder`, `.axlsx`, and `.rabl` are matched as Ruby. Vendor and tool directories (`.git`, `.bundle`, `.venv`, and similar) are skipped. The default exclude regex `^(tests?|vendor|spec)` drops the rest of the obvious noise.
+
+ERB templates (`.erb`, `.rhtml`) are parsed as the Ruby program they run, and their output has `template: "erb"` at the top level. The text around the tags counts as spaces, so every position is the one in the template. What a tag puts out is an assignment: `<%= name %>` is read as `_ = name`, and `<%== name %>`, which Rails does not escape, as `__ = name`.
 
 ## What the JSON records
 
