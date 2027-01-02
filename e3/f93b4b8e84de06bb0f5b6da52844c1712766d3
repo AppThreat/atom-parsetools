@@ -1,0 +1,21 @@
+plugins/rubyastgen/Gemfile
+  s_0cb376f166bfad::t_83ff324ae53723 11
+plugins/rubyastgen/Gemfile.lock
+  s_0cb376f166bfad::t_2448d587f319ef 3-4,28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e3f93b4b8e84de06bb0f5b6da52844c1712766d3",
+  "prompts": {},
+  "sessions": {
+    "s_0cb376f166bfad": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fe27f5f6-4694-4b85-b55d-421de68e0181",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Team AppThreat <cloud@appthreat.com>"
+    }
+  }
+}
