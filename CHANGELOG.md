@@ -4,6 +4,22 @@ Every release lists what changed and, under "Breaking changes", what a consumer 
 (chen, atom, cdxgen, or a script of your own) has to change. Releases before 2.0.0 are described on
 the GitHub releases page.
 
+## 2.1.1
+
+`rbastgen` reads ERB templates (`.erb`, `.rhtml`) as the Ruby program they run, with the positions
+their code has in the template. It also reads Ruby scripts without a file extension, such as
+`bin/report`, when their first line starts Ruby, and `.rbw`, `.podspec` and `.builder` files. The
+vendored generator moves to ruby_ast_gen 2.1.3 (`720f497`).
+
+A regexp with an interpolation, such as `/a#{name}b/i`, kept only its first two parts, and
+`next a, b` and `break a, b` kept only the first value. Every part and every value is kept now.
+
+### Breaking changes
+
+`rbastgen` writes output for more files than before; that of a template has `template: "erb"`. The
+`value` of a regexp with an interpolation is a `begin` node with all its parts, and its options are in
+`opt`. The `arguments` of `next a, b` and `break a, b` are an `array` node.
+
 ## 2.1.0
 
 Every command is now also released as a single file that needs no Node.js or Bun: `astgen`,

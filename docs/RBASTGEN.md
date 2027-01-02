@@ -32,7 +32,7 @@ The interesting engineering in rbastgen is the packaging. A naive approach, bund
    +-------------------+     picks up runtime's own     +-------------------+
    | vendored bundle   |     prism, racc (they come     |  ruby 3.4, 4.0    |
    | pure Ruby only:   |<---- with Ruby; C ext- ------+ |  or 4.1 (detected |
-   | ruby_ast_gen 2.1.2|     ensions not vendored)    |  via PATH or      |
+   | ruby_ast_gen 2.1.3|     ensions not vendored)    |  via PATH or      |
    | parser, etc.      |                              |  ATOM_RUBY_HOME)  |
    +-------------------+                              +-------------------+
 ```
