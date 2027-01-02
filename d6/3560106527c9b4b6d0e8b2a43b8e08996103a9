@@ -1,0 +1,35 @@
+docs/PACKAGING.md
+  s_0cb376f166bfad::t_a1ddd9dae52f1e 15
+CHANGELOG.md
+  s_0cb376f166bfad::t_a1ddd9dae52f1e 7-22
+docs/ARCHITECTURE.md
+  s_0cb376f166bfad::t_a1ddd9dae52f1e 18
+docs/RBASTGEN.md
+  s_0cb376f166bfad::t_a1ddd9dae52f1e 35
+docs/README.md
+  s_0cb376f166bfad::t_a1ddd9dae52f1e 11
+package.json
+  s_0cb376f166bfad::t_a1ddd9dae52f1e 3
+package-lock.json
+  s_0cb376f166bfad::t_e92ec542cf4724 3,9
+plugins/rubyastgen/Gemfile
+  s_0cb376f166bfad::t_a2ea3c31486b2a 11
+plugins/rubyastgen/Gemfile.lock
+  s_0cb376f166bfad::t_ec2cc586d7e620 3-4,6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d63560106527c9b4b6d0e8b2a43b8e08996103a9",
+  "prompts": {},
+  "sessions": {
+    "s_0cb376f166bfad": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fe27f5f6-4694-4b85-b55d-421de68e0181",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Team AppThreat <cloud@appthreat.com>"
+    }
+  }
+}
