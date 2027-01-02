@@ -1,7 +1,7 @@
 GIT
   remote: https://github.com/appthreat/ruby_ast_gen.git
-  revision: 610f4987c29151e8be751e4dcddc557d18f3e1fd
-  ref: 610f4987c29151e8be751e4dcddc557d18f3e1fd
+  revision: a1c260f6d0a5c1868ad88ffd72567b023f844b4b
+  ref: a1c260f6d0a5c1868ad88ffd72567b023f844b4b
   specs:
     ruby_ast_gen (2.1.2)
 
@@ -25,4 +25,4 @@ DEPENDENCIES
   ruby_ast_gen!
 
 BUNDLED WITH
-   2.6.9
+  4.0.20
